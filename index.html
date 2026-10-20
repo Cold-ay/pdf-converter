@@ -18,8 +18,9 @@
     <!-- jsPDF (Writing PDFs) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-    <!-- Mammoth.js (Reading Word Docs) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <!-- DOCX page layout renderer -->
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js"></script>
 
     <!-- html2canvas (Helper for rendering HTML to PDF) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -131,7 +132,7 @@
                         <span class="text-xs text-slate-500 font-medium px-2">Mode:</span>
                         <div class="flex items-center gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200 shadow-sm">
                             <i data-lucide="layout" class="w-4 h-4 text-indigo-600"></i>
-                            <span class="text-sm font-semibold text-slate-700">Preserve Layout</span>
+                            <span class="text-sm font-semibold text-slate-700">Word Page Layout</span>
                         </div>
                     </div>
 
@@ -222,7 +223,7 @@
                             placeholder="Re-enter password" autocomplete="new-password">
                     </div>
                     <p id="encrypt-pw-error" class="text-red-500 text-xs hidden"></p>
-                    <p class="text-xs text-slate-400"><i data-lucide="info" class="w-3 h-3 inline -mt-0.5"></i> Pages are rendered as high-quality images in the encrypted PDF.</p>
+                    <p class="text-xs text-slate-400"><i data-lucide="info" class="w-3 h-3 inline -mt-0.5"></i> Uses legacy 40-bit PDF encryption, unsuitable for sensitive documents. Pages become images; text and forms are not preserved.</p>
                 </div>
                 <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-3">
                     <button id="encrypt-cancel-btn" class="px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-700 font-medium rounded-xl text-sm border border-slate-200 transition-colors">
@@ -275,7 +276,7 @@
         </div>
 
         <!-- Hidden container for rendering Word HTML -->
-        <div id="word-render-stage" class="absolute left-[-9999px] top-0 w-[800px] bg-white text-black p-10"></div>
+        <div id="word-render-stage" style="position:absolute;left:-100000px;top:0" aria-hidden="true"></div>
 
         <!-- Password Modal -->
         <div id="password-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
@@ -323,6 +324,9 @@
         let currentMode = 'pdf-to-img';
         let mergeFiles = [];
         let encryptFile = null;
+        let busy = false;
+        const pdfTasks = new Set();
+        const outputUrls = new Set();
         
         // --- DOM Elements ---
         const els = {
@@ -398,7 +402,7 @@
                 }
 
                 function onSubmit() {
-                    const pw = els.passwordInput.value.trim();
+                    const pw = els.passwordInput.value;
                     if (!pw) {
                         els.passwordInput.classList.add('ring-2', 'ring-red-400', 'border-red-400');
                         els.passwordInput.focus();
@@ -431,7 +435,8 @@
 
         // --- Merge Staging Logic ---
         function addMergeFiles(newFiles) {
-            const pdfs = newFiles.filter(f => f.type === 'application/pdf' || f.name.endsWith('.pdf'));
+            if (busy) return;
+            const pdfs = newFiles.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
             if (pdfs.length === 0) { alert('Please select only PDF files.'); return; }
             mergeFiles.push(...pdfs);
             els.dropZone.classList.add('hidden');
@@ -467,7 +472,7 @@
                         <i data-lucide="file-text" class="w-4 h-4"></i>
                     </div>
                     <div class="flex-1 min-w-0">
-                        <p class="text-sm font-medium text-slate-800 truncate">${file.name}</p>
+                        <p class="text-sm font-medium text-slate-800 truncate"></p>
                         <p class="text-xs text-slate-400">${formatFileSize(file.size)}</p>
                     </div>
                     <span class="text-xs text-slate-400 font-mono w-6 text-center flex-shrink-0">${idx + 1}</span>
@@ -476,6 +481,7 @@
                         <i data-lucide="x" class="w-4 h-4"></i>
                     </button>
                 `;
+                row.querySelector('p').textContent = file.name;
                 els.mergeFileList.appendChild(row);
             });
 
@@ -513,11 +519,7 @@
             els.mergeStaging.classList.add('hidden');
             els.processing.classList.remove('hidden');
             els.status.innerText = "Initializing...";
-            processMergePdf(mergeFiles).catch(err => {
-                console.error(err);
-                alert("Error: " + err.message);
-                resetUI();
-            });
+            runConversion(() => processMergePdf([...mergeFiles]));
         });
 
         // --- Encrypt Staging Logic ---
@@ -536,8 +538,8 @@
 
         els.encryptCancelBtn.addEventListener('click', () => resetUI());
         els.encryptStartBtn.addEventListener('click', () => {
-            const pw = els.encryptPw.value.trim();
-            const pw2 = els.encryptPwConfirm.value.trim();
+            const pw = els.encryptPw.value;
+            const pw2 = els.encryptPwConfirm.value;
             if (!pw) {
                 els.encryptPwError.textContent = 'Please enter a password.';
                 els.encryptPwError.classList.remove('hidden');
@@ -550,6 +552,11 @@
                 els.encryptPw.focus();
                 return;
             }
+            if (pw.length > 32 || /[^\x20-\x7e]/.test(pw)) {
+                els.encryptPwError.textContent = 'Use 4–32 printable ASCII characters; this PDF encryption library does not support other passwords.';
+                els.encryptPwError.classList.remove('hidden');
+                return;
+            }
             if (pw !== pw2) {
                 els.encryptPwError.textContent = 'Passwords do not match.';
                 els.encryptPwError.classList.remove('hidden');
@@ -560,11 +567,7 @@
             els.encryptStaging.classList.add('hidden');
             els.processing.classList.remove('hidden');
             els.status.innerText = "Initializing...";
-            processEncryptPdf(encryptFile, pw).catch(err => {
-                console.error(err);
-                alert("Error: " + err.message);
-                resetUI();
-            });
+            runConversion(() => processEncryptPdf(encryptFile, pw));
         });
 
         els.encryptPw.addEventListener('input', () => els.encryptPwError.classList.add('hidden'));
@@ -585,6 +588,7 @@
 
         // --- Mode Switching ---
         function switchMode(mode) {
+            if (busy) return;
             currentMode = mode;
             
             // Reset UI
@@ -617,15 +621,15 @@
             else if (mode === 'img-to-pdf') {
                 els.modeTitle.innerText = "Image to PDF";
                 els.modeDesc.innerText = "Merge multiple images into a single PDF document.";
-                els.uploadHint.innerText = "Accepts images (PNG, JPG, TIFF)";
+                els.uploadHint.innerText = "Accepts images (PNG, JPG, WebP)";
                 els.uploadBtnText.innerText = "Select Images";
-                els.fileInput.accept = "image/*";
+                els.fileInput.accept = ".png,.jpg,.jpeg,.webp";
                 els.fileInput.multiple = true;
                 els.toolImgPdf.classList.remove('hidden');
             }
             else if (mode === 'word-to-pdf') {
                 els.modeTitle.innerText = "Word to PDF";
-                els.modeDesc.innerText = "Convert .docx documents to PDF format.";
+                els.modeDesc.innerText = "Preserves supported Word styles and page breaks. Complex layouts may differ; output text is image-based.";
                 els.uploadHint.innerText = "Accepts Word documents (.docx)";
                 els.uploadBtnText.innerText = "Select Word Document";
                 els.fileInput.accept = ".docx";
@@ -643,7 +647,7 @@
             }
             else if (mode === 'unlock-pdf') {
                 els.modeTitle.innerText = "Unlock PDF";
-                els.modeDesc.innerText = "Remove password protection from a PDF file.";
+                els.modeDesc.innerText = "Remove password protection by rendering pages as images. Text, links, and forms become non-interactive.";
                 els.uploadHint.innerText = "Select a password-protected PDF";
                 els.uploadBtnText.innerText = "Select PDF";
                 els.fileInput.accept = ".pdf";
@@ -662,6 +666,9 @@
         }
 
         function resetUI() {
+            outputUrls.forEach(url => URL.revokeObjectURL(url));
+            outputUrls.clear();
+            els.singleDownBtn.onclick = null;
             els.output.classList.add('hidden');
             els.processing.classList.add('hidden');
             els.dropZone.classList.remove('hidden');
@@ -677,23 +684,29 @@
 
         // --- Main Handler ---
         function handleFiles(e) {
+            if (busy) return;
             const files = Array.from(e.target.files);
+            els.fileInput.value = '';
             if (files.length === 0) return;
 
             // Simple validation
             if (currentMode === 'pdf-to-img') {
-                if (files[0].type !== 'application/pdf' && !files[0].name.endsWith('.pdf')) {
+                if (files[0].type !== 'application/pdf' && !files[0].name.toLowerCase().endsWith('.pdf')) {
                     alert('Please select a PDF file.'); return;
                 }
             } else if (currentMode === 'word-to-pdf') {
-                if (!files[0].name.endsWith('.docx')) {
+                if (!files[0].name.toLowerCase().endsWith('.docx')) {
                     alert('Please select a .docx Word file.'); return;
+                }
+            } else if (currentMode === 'img-to-pdf') {
+                if (files.some(file => !/\.(png|jpe?g|webp)$/i.test(file.name))) {
+                    alert('Please select PNG, JPEG, or WebP images. TIFF input is not supported.'); return;
                 }
             } else if (currentMode === 'merge-pdf') {
                 addMergeFiles(files);
                 return;
             } else if (currentMode === 'unlock-pdf' || currentMode === 'encrypt-pdf') {
-                if (files[0].type !== 'application/pdf' && !files[0].name.endsWith('.pdf')) {
+                if (files[0].type !== 'application/pdf' && !files[0].name.toLowerCase().endsWith('.pdf')) {
                     alert('Please select a PDF file.'); return;
                 }
                 if (currentMode === 'encrypt-pdf') {
@@ -705,21 +718,42 @@
             processFiles(files);
         }
 
-        async function processFiles(files) {
-            els.dropZone.classList.add('hidden');
-            els.processing.classList.remove('hidden');
-            els.status.innerText = "Initializing...";
-
+        async function runConversion(action) {
+            if (busy) return;
+            busy = true;
+            const controls = [...document.querySelectorAll('nav button, #drop-zone button, #toolbar select, #output-area button, #merge-start-btn, #encrypt-start-btn')];
+            const disabled = controls.map(control => control.disabled);
+            controls.forEach(control => control.disabled = true);
             try {
-                if (currentMode === 'pdf-to-img') await processPdfToImg(files[0]);
-                else if (currentMode === 'img-to-pdf') await processImgToPdf(files);
-                else if (currentMode === 'word-to-pdf') await processWordToPdf(files[0]);
-                else if (currentMode === 'unlock-pdf') await processUnlockPdf(files[0]);
+                await action();
             } catch (err) {
                 console.error(err);
                 alert("Error: " + err.message);
                 resetUI();
+            } finally {
+                await Promise.allSettled([...pdfTasks].map(task => task.destroy()));
+                pdfTasks.clear();
+                controls.forEach((control, i) => control.disabled = disabled[i]);
+                busy = false;
             }
+        }
+
+        async function openPdf(options) {
+            const task = pdfjsLib.getDocument({ ...options, isEvalSupported: false });
+            pdfTasks.add(task);
+            return task.promise;
+        }
+
+        async function processFiles(files) {
+            els.dropZone.classList.add('hidden');
+            els.processing.classList.remove('hidden');
+            els.status.innerText = "Initializing...";
+            await runConversion(async () => {
+                if (currentMode === 'pdf-to-img') await processPdfToImg(files[0]);
+                else if (currentMode === 'img-to-pdf') await processImgToPdf(files);
+                else if (currentMode === 'word-to-pdf') await processWordToPdf(files[0]);
+                else if (currentMode === 'unlock-pdf') await processUnlockPdf(files[0]);
+            });
         }
 
         async function loadPdfWithPassword(arrayBuffer) {
@@ -729,7 +763,7 @@
                 if (password === null) return null;
 
                 try {
-                    return await pdfjsLib.getDocument({ data: arrayBuffer.slice(0), password }).promise;
+                    return await openPdf({ data: arrayBuffer.slice(0), password });
                 } catch (err) {
                     if (err.name === 'PasswordException') {
                         showError = true;
@@ -748,7 +782,7 @@
 
             let pdf;
             try {
-                pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+                pdf = await openPdf({ data: arrayBuffer.slice(0) });
             } catch (err) {
                 if (err.name === 'PasswordException') {
                     pdf = await loadPdfWithPassword(arrayBuffer);
@@ -782,6 +816,7 @@
                     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                     const tiff = UTIF.encodeImage(imgData.data, canvas.width, canvas.height);
                     dlUrl = URL.createObjectURL(new Blob([tiff], { type: 'image/tiff' }));
+                    outputUrls.add(dlUrl);
                     prevUrl = canvas.toDataURL('image/png');
                     ext = 'tiff';
                 } else {
@@ -818,6 +853,7 @@
                             downloadBtn.dataset.downloadName
                         );
                     } catch (error) {
+                        if (error.name === 'AbortError') return;
                         console.error(error);
                         alert("Unable to save the file. Please try again.");
                     } finally {
@@ -832,86 +868,73 @@
         // --- Engine 2: Image to PDF ---
         async function processImgToPdf(files) {
             els.status.innerText = `Merging ${files.length} images...`;
-            const doc = new jsPDF();
+            let doc;
             const fit = document.getElementById('page-size-select').value === 'fit';
-
-            for (let i = 0; i < files.length; i++) {
-                if (i > 0) doc.addPage();
-                
-                const imgData = await readFileAsDataURL(files[i]);
-                const imgProps = doc.getImageProperties(imgData);
-                
-                const pdfWidth = doc.internal.pageSize.getWidth();
-                const pdfHeight = doc.internal.pageSize.getHeight();
-                
-                if (fit) {
-                    // Fit image to A4 page maintaining aspect ratio
-                    const ratio = Math.min(pdfWidth / imgProps.width, pdfHeight / imgProps.height);
-                    const w = imgProps.width * ratio;
-                    const h = imgProps.height * ratio;
-                    doc.addImage(imgData, 'JPEG', (pdfWidth - w)/2, (pdfHeight - h)/2, w, h);
-                } else {
-                    // Use Default A4 stretch or center? Let's just fit width
-                    const w = pdfWidth;
-                    const h = (imgProps.height * pdfWidth) / imgProps.width;
-                    doc.addImage(imgData, 'JPEG', 0, 0, w, h);
-                }
+            for (const file of files) {
+                const image = new Image();
+                image.src = await readFileAsDataURL(file);
+                await image.decode();
+                // Normalize supported browser image formats, including WebP, to PNG.
+                const canvas = document.createElement('canvas');
+                canvas.width = image.naturalWidth;
+                canvas.height = image.naturalHeight;
+                canvas.getContext('2d').drawImage(image, 0, 0);
+                const width = fit ? canvas.width * 72 / 96 : 595.28;
+                const height = fit ? canvas.height * 72 / 96 : 841.89;
+                const orientation = width > height ? 'l' : 'p';
+                if (!doc) doc = new jsPDF({ compress: true, unit: 'pt', format: [width, height], orientation });
+                else doc.addPage([width, height], orientation);
+                const ratio = Math.min(width / canvas.width, height / canvas.height);
+                const w = canvas.width * ratio, h = canvas.height * ratio;
+                doc.addImage(canvas.toDataURL('image/png'), 'PNG', (width - w) / 2, (height - h) / 2, w, h);
+                canvas.width = canvas.height = 0;
             }
-
-            const blob = doc.output('blob');
-            showSingleDownload(blob, 'combined-images.pdf');
+            showSingleDownload(doc.output('blob'), 'combined-images.pdf');
         }
 
-        // --- Engine 3: Word to PDF (Mammoth -> HTML -> Canvas -> PDF) ---
+        // --- Engine 3: Word to PDF ---
         async function processWordToPdf(file) {
-            els.status.innerText = "Parsing Word document...";
-            const arrayBuffer = await file.arrayBuffer();
-            
-            // 1. Convert Docx to HTML using Mammoth
-            const result = await mammoth.convertToHtml({ arrayBuffer: arrayBuffer });
-            const html = result.value;
-
-            // 2. Render HTML to hidden stage
-            els.renderStage.innerHTML = `<div style="font-family: Arial; padding: 20px; line-height: 1.6;">${html}</div>`;
-            
-            els.status.innerText = "Rendering PDF (this may take a moment)...";
-
-            // 3. Use html2canvas + jsPDF
-            // Wait a tick for DOM to settle
-            await new Promise(r => setTimeout(r, 100));
-
-            // change from scale : 2 into browser default
-            const canvas = await html2canvas(els.renderStage);
-            const imgData = canvas.toDataURL('image/jpeg', 0.95);
-            
-            const doc = new jsPDF('p', 'mm', 'a4');
-            const pdfWidth = doc.internal.pageSize.getWidth();
-            const pdfHeight = doc.internal.pageSize.getHeight();
-            const imgProps = doc.getImageProperties(imgData);
-            
-            // Calculate height of image in PDF units
-            const imgHeight = (imgProps.height * pdfWidth) / imgProps.width;
-            
-            let heightLeft = imgHeight;
-            let position = 0;
-            let pageHeight = pdfHeight;
-
-            // Multi-page logic for long standard docs
-            doc.addImage(imgData, 'JPEG', 0, position, pdfWidth, imgHeight);
-            heightLeft -= pageHeight;
-
-            while (heightLeft >= 0) {
-                position = heightLeft - imgHeight;
-                doc.addPage();
-                doc.addImage(imgData, 'JPEG', 0, position, pdfWidth, imgHeight);
-                heightLeft -= pageHeight;
+            els.status.innerText = "Rendering Word page layout...";
+            // Isolate document styles from Tailwind's resets and the application's CSS.
+            const frame = document.createElement('iframe');
+            frame.style.cssText = 'width:1600px;height:1200px;border:0';
+            frame.setAttribute('sandbox', 'allow-same-origin');
+            els.renderStage.appendChild(frame);
+            try {
+                const target = frame.contentDocument;
+                target.head.innerHTML = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; frame-src \'self\' about:; img-src data: blob:; font-src data: blob:; style-src \'unsafe-inline\'">';
+                target.body.style.margin = '0';
+                await docx.renderAsync(await file.arrayBuffer(), target.body, target.head, {
+                    inWrapper: false, ignoreWidth: false, ignoreHeight: false,
+                    ignoreFonts: false, breakPages: true, ignoreLastRenderedPageBreak: false,
+                    renderHeaders: true, renderFooters: true, renderAltChunks: false,
+                    useBase64URL: true
+                });
+                await target.fonts.ready;
+                await Promise.all([...target.images].map(img => img.decode()));
+                const pages = [...target.querySelectorAll('section.docx')];
+                if (!pages.length) throw new Error('No renderable pages found in this Word document.');
+                let doc;
+                for (const [index, page] of pages.entries()) {
+                    els.status.innerText = `Rendering Word page ${index + 1} of ${pages.length}...`;
+                    const bounds = page.getBoundingClientRect();
+                    const expectedHeight = parseFloat(frame.contentWindow.getComputedStyle(page).minHeight);
+                    if (expectedHeight && bounds.height > expectedHeight + 2) {
+                        throw new Error('This Word document needs automatic pagination, which this browser renderer cannot preserve. Add page breaks in Word, or export it to PDF from Word/LibreOffice.');
+                    }
+                    const width = bounds.width * 72 / 96;
+                    const height = bounds.height * 72 / 96;
+                    const orientation = width > height ? 'l' : 'p';
+                    if (!doc) doc = new jsPDF({ compress: true, unit: 'pt', format: [width, height], orientation });
+                    else doc.addPage([width, height], orientation);
+                    const canvas = await html2canvas(page, { scale: 2, backgroundColor: '#ffffff', logging: false });
+                    doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, width, height);
+                    canvas.width = canvas.height = 0;
+                }
+                showSingleDownload(doc.output('blob'), file.name.replace(/\.docx$/i, '.pdf'));
+            } finally {
+                frame.remove();
             }
-
-            const blob = doc.output('blob');
-            showSingleDownload(blob, file.name.replace('.docx', '.pdf'));
-            
-            // Cleanup
-            els.renderStage.innerHTML = '';
         }
 
         // --- Engine 4: Merge PDFs (pdf-lib) ---
@@ -976,7 +999,7 @@
             let pdf = null;
             let needsUserPassword = false;
             try {
-                pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+                pdf = await openPdf({ data: arrayBuffer.slice(0) });
             } catch (err) {
                 if (err.name === 'PasswordException') {
                     needsUserPassword = true;
@@ -985,36 +1008,22 @@
                 }
             }
 
-            // Step 3a: Owner-password-only → lossless unlock with pdf-lib
-            if (!needsUserPassword) {
-                els.status.innerText = "Removing restrictions (lossless)...";
-                const srcDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
-                const unlocked = await PDFDocument.create();
-                const pages = await unlocked.copyPages(srcDoc, srcDoc.getPageIndices());
-                pages.forEach(p => unlocked.addPage(p));
-
-                const bytes = await unlocked.save();
-                const blob = new Blob([bytes], { type: 'application/pdf' });
-                const outName = file.name.replace(/\.pdf$/i, '') + '-unlocked.pdf';
-                showSingleDownload(blob, outName);
-                document.getElementById('result-meta').innerText = `Unlocked (lossless) — ${pages.length} pages`;
-                return;
+            // pdf-lib does not decrypt streams. Even owner-only encryption must
+            // be decoded by PDF.js before rebuilding the unprotected document.
+            if (needsUserPassword) {
+                pdf = await loadPdfWithPassword(arrayBuffer);
+                if (!pdf) { resetUI(); return; }
             }
-
-            // Step 3b: User-password encrypted → prompt for password, render via PDF.js
-            els.processing.classList.add('hidden');
-            pdf = await loadPdfWithPassword(arrayBuffer);
-            if (!pdf) { resetUI(); return; }
             els.processing.classList.remove('hidden');
 
             const scale = 2;
             const firstPage = await pdf.getPage(1);
-            const vp = firstPage.getViewport({ scale });
+            const vp = firstPage.getViewport({ scale: 1 });
             const isLandscape = vp.width > vp.height;
 
             const doc = new jsPDF({
                 orientation: isLandscape ? 'l' : 'p',
-                unit: 'px',
+                unit: 'pt',
                 format: [vp.width, vp.height]
             });
 
@@ -1034,7 +1043,7 @@
 
                 if (i > 1) {
                     const pageLandscape = viewport.width > viewport.height;
-                    doc.addPage([viewport.width, viewport.height], pageLandscape ? 'l' : 'p');
+                    doc.addPage([viewport.width / scale, viewport.height / scale], pageLandscape ? 'l' : 'p');
                 }
 
                 const pw = doc.internal.pageSize.getWidth();
@@ -1056,7 +1065,7 @@
 
             let pdf;
             try {
-                pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+                pdf = await openPdf({ data: arrayBuffer.slice(0) });
             } catch (err) {
                 if (err.name === 'PasswordException') {
                     alert('This PDF is already encrypted. Please unlock it first.');
@@ -1068,16 +1077,16 @@
 
             const firstPage = await pdf.getPage(1);
             const scale = 2;
-            const vp = firstPage.getViewport({ scale });
+            const vp = firstPage.getViewport({ scale: 1 });
             const isLandscape = vp.width > vp.height;
 
             const doc = new jsPDF({
                 orientation: isLandscape ? 'l' : 'p',
-                unit: 'px',
+                unit: 'pt',
                 format: [vp.width, vp.height],
                 encryption: {
                     userPassword: password,
-                    ownerPassword: password,
+                    ownerPassword: Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join(''),
                     userPermissions: []
                 }
             });
@@ -1098,7 +1107,7 @@
                 const imgData = canvas.toDataURL('image/jpeg', 0.92);
 
                 if (i > 1) {
-                    const pageVp = page.getViewport({ scale });
+                    const pageVp = page.getViewport({ scale: 1 });
                     const pageLandscape = pageVp.width > pageVp.height;
                     doc.addPage([pageVp.width, pageVp.height], pageLandscape ? 'l' : 'p');
                 }
@@ -1117,9 +1126,11 @@
 
         // --- Helpers ---
         function readFileAsDataURL(file) {
-            return new Promise((resolve) => {
+            return new Promise((resolve, reject) => {
                 const reader = new FileReader();
                 reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = () => reject(reader.error || new Error('Unable to read file.'));
+                reader.onabort = () => reject(new Error('File reading was cancelled.'));
                 reader.readAsDataURL(file);
             });
         }
@@ -1169,7 +1180,7 @@
             document.body.appendChild(a);
             a.click();
             a.remove();
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
         async function saveUrlWithPicker(url, filename) {
@@ -1189,6 +1200,7 @@
                 try {
                     await saveBlobWithPicker(blob, filename);
                 } catch (error) {
+                    if (error.name === 'AbortError') return;
                     console.error(error);
                     alert("Unable to save the file. Please try again.");
                 } finally {
@@ -1198,6 +1210,7 @@
             document.getElementById('result-meta').innerText = "File Ready";
         }
 
+        switchMode('pdf-to-img');
     </script>
 </body>
 </html>

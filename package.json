@@ -1,0 +1,10 @@
+{
+  "name": "universal-doc-converter",
+  "private": true,
+  "scripts": { "test": "node tests/regression.cjs" },
+  "devDependencies": {
+    "jszip": "3.10.1",
+    "pdf-lib": "1.17.1",
+    "playwright": "1.56.1"
+  }
+}

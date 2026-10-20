@@ -1,120 +1,46 @@
 # Universal Doc Converter
 
-A browser-based document conversion tool that runs entirely in the client. No server uploads—all processing happens locally.
+A static browser application for converting documents locally. Document contents are not uploaded. Internet access is needed to load the CDN libraries.
 
-## Features
+Open `index.html` in a modern browser, select a mode, upload files, and download the result.
 
-| Mode | Input | Output |
-|------|-------|--------|
-| **PDF to Image** | PDF file | PNG, JPEG, or TIFF per page |
-| **Image to PDF** | Multiple images | Single PDF |
-| **Word to PDF** | .docx file | PDF |
-| **Merge PDFs** | Multiple PDFs | Single combined PDF |
-| **Unlock PDF** | Password-protected PDF | Unprotected PDF |
-| **Encrypt PDF** | Unprotected PDF | Password-protected PDF |
+| Mode | Behavior |
+|------|----------|
+| PDF to Image | Render every page as PNG, JPEG, or TIFF; prompt for a password if required. |
+| Image to PDF | Accept PNG, JPEG, and WebP. A4 fits the whole image without cropping; Fit Image creates pages matching the image aspect ratio at 96 DPI. |
+| Word to PDF | Render DOCX styles, tables, margins, page sizes, headers/footers, and supported page breaks using docx-preview, then capture each page separately. |
+| Merge PDFs | Copy pages with pdf-lib in selection order without rasterizing. Unlock encrypted inputs first. |
+| Unlock PDF | Decode using PDF.js and rebuild unprotected image-based pages. A password is requested when required. |
+| Encrypt PDF | Rebuild image-based pages using jsPDF's legacy password protection. |
 
-## How It Works
+## Word layout
 
-### Architecture
+The previous Mammoth pipeline intentionally extracted semantic content rather than Word formatting. It also imposed Arial, new spacing, and A4 page slices. The replacement uses `docx-preview` in an isolated frame so application CSS does not reset document formatting, waits for fonts/images, and captures each rendered page at 2x resolution.
 
+This is **not a Microsoft Word layout engine**. Installed/embedded fonts affect results. Complex shapes, fields, automatic pagination, and other unsupported Word features may differ. Explicit page breaks and saved Word page-break markers are used. If a rendered page exceeds its declared height, conversion reports the unsupported pagination rather than silently changing paper size or clipping content. For exact reproduction, export to PDF in Word or LibreOffice.
+
+Word output is image-based: text is not searchable/selectable and links/forms are not interactive.
+
+## PDF protection
+
+Unlocking always decodes pages through PDF.js. `pdf-lib`'s `ignoreEncryption` option does **not** decrypt content and must not be used to claim a lossless unlock.
+
+Encrypt/unlock preserve the original physical page dimensions, including mixed portrait/landscape documents. Both rasterize pages at 2x resolution; text, links, annotations, and form behavior are not preserved as interactive objects.
+
+The bundled jsPDF encryption uses **legacy 40-bit RC4**, unsuitable for protecting sensitive documents. Password entry supports 4–32 printable ASCII characters and preserves spaces. An independent random owner password is generated. Strong modern encryption requires a different PDF engine.
+
+## Regression tests
+
+Requires Node.js and network access for the application's CDN scripts:
+
+```sh
+npm install
+npx playwright install chromium
+npm test
 ```
-User uploads file → Mode-specific processor → Output (download or gallery)
-```
 
-### 1. PDF to Image
+Alternatively set `CHROME_PATH` to an installed Chrome executable. Tests generate fixtures locally and exercise the real browser libraries, not mocked converters. They cover tall-image cropping, image-sized output, password round trips, owner-only encryption, mixed page dimensions, DOCX styles/tables/page breaks, merge, TIFF export, malformed DOCX cleanup, literal filenames, and busy-state guarding. A Word-page preview is saved under `test-results/`.
 
-- **Library**: PDF.js
-- **Flow**:
-  1. Load PDF using `pdfjsLib.getDocument()` (prompts for password if encrypted)
-  2. For each page: render to a canvas with the selected scale (1x, 1.5x, 2x)
-  3. Export canvas as PNG, JPEG, or TIFF (TIFF via UTIF.js)
-  4. Show a gallery with per-page preview and download buttons
+## Libraries
 
-### 2. Image to PDF
-
-- **Library**: jsPDF
-- **Flow**:
-  1. Read each image as a data URL
-  2. Add images to a jsPDF document (one per page)
-  3. Page size options:
-     - **A4**: Fit image to A4 (width-based)
-     - **Fit**: Scale image to fit A4 while keeping aspect ratio
-
-### 3. Word to PDF
-
-- **Libraries**: Mammoth.js → html2canvas → jsPDF
-- **Flow**:
-  1. Mammoth converts .docx to HTML
-  2. HTML is rendered into a hidden off-screen div
-  3. html2canvas captures the div as an image
-  4. jsPDF creates a multi-page PDF from the image (split by A4 height)
-
-### 4. Merge PDFs
-
-- **Library**: pdf-lib
-- **Flow**:
-  1. User adds multiple PDFs to a staging list (add/remove/reorder)
-  2. Each PDF is loaded with `PDFDocument.load()`
-  3. Pages are copied losslessly into a new document via `copyPages()`
-  4. Single merged PDF is saved for download
-
-### 5. Unlock PDF
-
-- **Libraries**: pdf-lib, PDF.js, jsPDF
-- **Flow** (two strategies depending on encryption type):
-  - **Owner-password-only** (restrictions like no-print/no-copy): pdf-lib loads with `ignoreEncryption: true` and copies pages losslessly
-  - **User-password** (content encrypted): PDF.js prompts for the password, renders each page at 2x scale, and jsPDF rebuilds an unprotected PDF
-  - Non-encrypted PDFs are detected and rejected with a message
-
-### 6. Encrypt PDF
-
-- **Libraries**: PDF.js, jsPDF
-- **Flow**:
-  1. User uploads a PDF and enters a password (with confirmation)
-  2. PDF.js reads and renders each page at 2x scale
-  3. jsPDF creates a new PDF with `encryption: { userPassword, ownerPassword }` enabled
-  4. Pages are rendered as high-quality JPEG images in the encrypted output
-
-## Key Functions
-
-| Function | Purpose |
-|----------|---------|
-| `switchMode(mode)` | Switches between tools and updates UI/hints |
-| `handleFiles(e)` | Validates files and routes to the correct processor |
-| `processPdfToImg(file)` | PDF → images |
-| `processImgToPdf(files)` | Images → single PDF |
-| `processWordToPdf(file)` | Word → PDF |
-| `processMergePdf(files)` | Multiple PDFs → single PDF (lossless) |
-| `processUnlockPdf(file)` | Encrypted PDF → unprotected PDF |
-| `processEncryptPdf(file, pw)` | PDF → password-protected PDF |
-| `promptForPassword()` | Shows password modal, returns entered password or null |
-| `loadPdfWithPassword()` | Retry loop for PDF.js password entry |
-| `saveBlobWithPicker()` | Saves file via File System Access API or fallback download |
-
-## Dependencies (CDN)
-
-- **Tailwind CSS** – styling
-- **PDF.js** – read and render PDFs
-- **UTIF.js** – TIFF encoding
-- **jsPDF** – create PDFs (with encryption support)
-- **pdf-lib** – lossless PDF manipulation (merge, unlock)
-- **Mammoth.js** – Word (.docx) to HTML
-- **html2canvas** – HTML to canvas
-- **Lucide** – icons
-
-## Usage
-
-1. Open `index.html` in a modern browser.
-2. Choose a mode from the tab bar.
-3. Drag and drop files or click the upload button.
-4. For Merge PDFs: add files to the staging list, then click "Merge PDFs".
-5. For Encrypt PDF: upload a PDF, set a password, then click "Encrypt PDF".
-6. Download the converted files.
-
-## Notes
-
-- All processing is client-side; files never leave your machine.
-- `showSaveFilePicker` (File System Access API) is used when available for better save dialogs.
-- Word conversion preserves layout via HTML rendering; complex formatting may not match exactly.
-- Encrypt and Unlock (user-password) modes render pages as images; vector text and fonts are rasterized at 2x resolution.
-- Merge and Unlock (owner-password) modes are fully lossless—pages are copied directly without re-rendering.
+PDF.js, UTIF.js, jsPDF, pdf-lib, JSZip, docx-preview, html2canvas, Tailwind CSS, and Lucide are loaded from CDNs. Conversion libraries are version-pinned in the HTML. The app remains a static site with no build step; `package.json` supplies development test dependencies only.
