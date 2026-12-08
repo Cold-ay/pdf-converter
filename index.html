@@ -6,30 +6,31 @@
     <title>Universal Doc Converter</title>
     
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="./styles/app.css">
     
     <!-- PDF.js (Reading PDFs) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
 
     <!-- UTIF.js (TIFF Support) -->
-    <script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
     
     <!-- jsPDF (Writing PDFs) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
     <!-- DOCX page layout renderer -->
-    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js"></script>
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js"></script>
 
     <!-- html2canvas (Helper for rendering HTML to PDF) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
     <!-- pdf-lib (Merging PDFs without rasterization) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    <script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
     
+    <script src="./word-export.js"></script>
     <!-- Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script crossorigin="anonymous" src="https://unpkg.com/lucide@latest"></script>
 
     <style>
         .drag-active { border-color: #4f46e5; background-color: #eef2ff; }
@@ -129,11 +130,14 @@
 
                     <!-- Word/PDF Settings -->
                     <div id="tool-office" class="hidden flex items-center gap-3">
-                        <span class="text-xs text-slate-500 font-medium px-2">Mode:</span>
-                        <div class="flex items-center gap-2 px-3 py-2 bg-white rounded-lg border border-slate-200 shadow-sm">
-                            <i data-lucide="layout" class="w-4 h-4 text-indigo-600"></i>
-                            <span class="text-sm font-semibold text-slate-700">Word Page Layout</span>
-                        </div>
+                        <select id="word-engine" aria-label="Word conversion method" class="px-3 py-2 rounded-lg border text-sm">
+                            <option value="writer">Office layout (searchable PDF)</option>
+                            <option value="preview">Quick preview (image PDF)</option>
+                        </select>
+                        <label id="word-font-label" class="text-xs text-slate-600">Extra document fonts (optional)
+                            <input id="word-fonts" type="file" multiple accept=".ttf,.otf,.ttc" class="block max-w-48">
+                        </label>
+                        <a id="word-host" class="hidden text-indigo-700 underline" href="https://pdf-converter-opal.vercel.app/#word-to-pdf">Open office layout converter</a>
                     </div>
 
                     <!-- Merge PDF Settings -->
@@ -589,6 +593,11 @@
         // --- Mode Switching ---
         function switchMode(mode) {
             if (busy) return;
+            if (mode === 'word-to-pdf' && location.hostname === 'cold-ay.github.io' && !officeAvailable) {
+                // GitHub Pages cannot send the isolation headers required by Writer.
+                location.assign(document.getElementById('word-host').href);
+                return;
+            }
             currentMode = mode;
             
             // Reset UI
@@ -629,7 +638,7 @@
             }
             else if (mode === 'word-to-pdf') {
                 els.modeTitle.innerText = "Word to PDF";
-                els.modeDesc.innerText = "Preserves supported Word styles and page breaks. Complex layouts may differ; output text is image-based.";
+                updateWordOptions();
                 els.uploadHint.innerText = "Accepts Word documents (.docx)";
                 els.uploadBtnText.innerText = "Select Word Document";
                 els.fileInput.accept = ".docx";
@@ -893,7 +902,32 @@
         }
 
         // --- Engine 3: Word to PDF ---
+        const wordEngine = document.getElementById('word-engine');
+        const officeAvailable = window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined';
+        if (!officeAvailable) {
+            wordEngine.options[0].disabled = true;
+            wordEngine.value = 'preview';
+        }
+
+        function updateWordOptions() {
+            const office = wordEngine.value === 'writer';
+            document.getElementById('word-host').classList.toggle('hidden', officeAvailable);
+            document.getElementById('word-font-label').classList.toggle('hidden', !office);
+            els.modeDesc.textContent = office
+                ? 'Export locally using LibreOffice. First use downloads about 80 MB. Add the original fonts to reduce layout differences.'
+                : 'Image preview. Fonts and page breaks may differ from Word.';
+        }
+        wordEngine.addEventListener('change', updateWordOptions);
+
         async function processWordToPdf(file) {
+            if (wordEngine.value === 'preview') return renderWordPreview(file);
+            els.status.textContent = 'Loading the office engine…';
+            const blob = await exportWithWriter(file, document.getElementById('word-fonts').files,
+                message => { els.status.textContent = message; });
+            showSingleDownload(blob, file.name.replace(/\.docx$/i, '.pdf'));
+        }
+
+        async function renderWordPreview(file) {
             els.status.innerText = "Rendering Word page layout...";
             // Isolate document styles from Tailwind's resets and the application's CSS.
             const frame = document.createElement('iframe');
@@ -920,7 +954,7 @@
                     const bounds = page.getBoundingClientRect();
                     const expectedHeight = parseFloat(frame.contentWindow.getComputedStyle(page).minHeight);
                     if (expectedHeight && bounds.height > expectedHeight + 2) {
-                        throw new Error('This Word document needs automatic pagination, which this browser renderer cannot preserve. Add page breaks in Word, or export it to PDF from Word/LibreOffice.');
+                        throw new Error('This preview needs automatic pagination. Choose Office layout or open the office layout converter to export the full document.');
                     }
                     const width = bounds.width * 72 / 96;
                     const height = bounds.height * 72 / 96;
@@ -1210,7 +1244,7 @@
             document.getElementById('result-meta').innerText = "File Ready";
         }
 
-        switchMode('pdf-to-img');
+        switchMode(location.hash === '#word-to-pdf' ? 'word-to-pdf' : 'pdf-to-img');
     </script>
 </body>
 </html>

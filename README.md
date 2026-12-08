@@ -2,24 +2,22 @@
 
 A static browser application for converting documents locally. Document contents are not uploaded. Internet access is needed to load the CDN libraries.
 
-Open `index.html` in a modern browser, select a mode, upload files, and download the result.
+Open the [hosted app](https://pdf-converter-opal.vercel.app/) in a modern browser, select a mode, upload files, and download the result.
 
 | Mode | Behavior |
 |------|----------|
 | PDF to Image | Render every page as PNG, JPEG, or TIFF; prompt for a password if required. |
 | Image to PDF | Accept PNG, JPEG, and WebP. A4 fits the whole image without cropping; Fit Image creates pages matching the image aspect ratio at 96 DPI. |
-| Word to PDF | Render DOCX styles, tables, margins, page sizes, headers/footers, and supported page breaks using docx-preview, then capture each page separately. |
+| Word to PDF | Export locally using LibreOffice Writer with automatic pagination and searchable text. Quick preview produces an image PDF. |
 | Merge PDFs | Copy pages with pdf-lib in selection order without rasterizing. Unlock encrypted inputs first. |
 | Unlock PDF | Decode using PDF.js and rebuild unprotected image-based pages. A password is requested when required. |
 | Encrypt PDF | Rebuild image-based pages using jsPDF's legacy password protection. |
 
 ## Word layout
 
-The previous Mammoth pipeline intentionally extracted semantic content rather than Word formatting. It also imposed Arial, new spacing, and A4 page slices. The replacement uses `docx-preview` in an isolated frame so application CSS does not reset document formatting, waits for fonts/images, and captures each rendered page at 2x resolution.
+Office layout loads a pinned LibreOffice WebAssembly worker on the first conversion (about 77 MB compressed). The document and any extra font files stay in the browser. Select the original TTF, OTF or TTC fonts, including bold and italic variants where relevant, if the document uses fonts outside the bundled set. Font availability, Word-specific fields, and differences between the two layout engines can affect output. For a required exact match, use Word’s PDF export with the original fonts.
 
-This is **not a Microsoft Word layout engine**. Installed/embedded fonts affect results. Complex shapes, fields, automatic pagination, and other unsupported Word features may differ. Explicit page breaks and saved Word page-break markers are used. If a rendered page exceeds its declared height, conversion reports the unsupported pagination rather than silently changing paper size or clipping content. For exact reproduction, export to PDF in Word or LibreOffice.
-
-Word output is image-based: text is not searchable/selectable and links/forms are not interactive.
+The Vercel site serves the isolation headers the worker needs. The Word tab on the project's GitHub Pages site opens the Vercel converter before file selection. Opening the HTML directly supports Quick preview and provides a link to the hosted office converter.
 
 ## PDF protection
 
@@ -34,8 +32,9 @@ The bundled jsPDF encryption uses **legacy 40-bit RC4**, unsuitable for protecti
 Requires Node.js and network access for the application's CDN scripts:
 
 ```sh
-npm install
+npm ci
 npx playwright install chromium
+npm run build
 npm test
 ```
 
@@ -43,4 +42,12 @@ Alternatively set `CHROME_PATH` to an installed Chrome executable. Tests generat
 
 ## Libraries
 
-PDF.js, UTIF.js, jsPDF, pdf-lib, JSZip, docx-preview, html2canvas, Tailwind CSS, and Lucide are loaded from CDNs. Conversion libraries are version-pinned in the HTML. The app remains a static site with no build step; `package.json` supplies development test dependencies only.
+PDF.js, UTIF.js, jsPDF, pdf-lib, JSZip, docx-preview, html2canvas, and Lucide are loaded from CDNs. Conversion libraries are version-pinned in the HTML. The build packages the pinned [LibreOffice converter](https://github.com/matbeedotcom/libreoffice-document-converter) and its bundled fonts as static assets. Tailwind CSS is precompiled in `styles/app.css`. Run `npm run css` when changing utility classes.
+
+The office regression uploads `tests/fixtures/layout.docx` and downloads the resulting PDF. The fixture includes 64 flowing paragraphs, a table, an image, repeating headers/footers and a landscape section. `tests/fixtures/layout-word.pdf` is its Microsoft Word for Mac PDF export. To compare another pair, install `pdfplumber`, `pypdfium2`, and Pillow, then run:
+
+```sh
+python3 tests/compare-layout.py tests/fixtures/layout-word.pdf test-results/office.pdf
+```
+
+This reports exact page text and rendered pixel equality at 144 DPI, plus position differences for words when the text sequence matches. PDF metadata and interactive features are outside this comparison.

@@ -11,9 +11,10 @@ const path = require('node:path');
  const errors=[];
  page.on('console', msg=>{if(msg.type()==='error') console.error('Browser:',msg.text());});
  page.on('pageerror', e=>errors.push(e.message));
- await page.goto('file://'+path.resolve(__dirname,'../index.html'));
+ await page.goto(process.env.TEST_URL || 'file://'+path.resolve(__dirname,'../index.html'));
  await page.waitForFunction(()=>typeof processWordToPdf==='function' && typeof docx!=='undefined');
  await page.evaluate(()=>{
+   document.getElementById('word-engine').value='preview';
    window.alerts=[]; window.alert=message=>alerts.push(message);
    window.results=[];
    window.showSingleDownload=(blob,name)=>results.push({blob,name});
