@@ -914,7 +914,7 @@
             document.getElementById('word-host').classList.toggle('hidden', officeAvailable);
             document.getElementById('word-font-label').classList.toggle('hidden', !office);
             els.modeDesc.textContent = office
-                ? 'Export locally using LibreOffice. First use downloads about 80 MB. Add the original fonts to reduce layout differences.'
+                ? 'Export locally using LibreOffice (about 80 MB on first use). Add the original fonts for a closer match. For an exact Word layout, save as PDF in Microsoft Word.'
                 : 'Image preview. Fonts and page breaks may differ from Word.';
         }
         wordEngine.addEventListener('change', updateWordOptions);

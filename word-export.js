@@ -41,7 +41,11 @@ async function exportWithWriter(file, fontFiles, report) {
                         resolve(new Blob([data.data], { type: 'application/pdf' }));
                         break;
                     case 'error':
-                        fail(data.error || 'Word document conversion failed.');
+                        if (/out of bounds memory access|memory access out of bounds/i.test(data.error)) {
+                            fail('The office engine hit a memory error while opening this document. Try desktop Chrome, or open the original in Microsoft Word and save it as a PDF.');
+                        } else {
+                            fail(data.error || 'Word document conversion failed.');
+                        }
                         break;
                 }
             };

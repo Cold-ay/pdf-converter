@@ -19,6 +19,8 @@ Office layout loads a pinned LibreOffice WebAssembly worker on the first convers
 
 The Vercel site serves the isolation headers the worker needs. The Word tab on the project's GitHub Pages site opens the Vercel converter before file selection. Opening the HTML directly supports Quick preview and provides a link to the hosted office converter.
 
+Desktop Chrome passed the four-page reference test. Playwright WebKit 26 hit a memory error while opening the same DOCX. If that happens, retry in desktop Chrome or save as PDF in Microsoft Word.
+
 ## PDF protection
 
 Unlocking always decodes pages through PDF.js. `pdf-lib`'s `ignoreEncryption` option does **not** decrypt content and must not be used to claim a lossless unlock.
