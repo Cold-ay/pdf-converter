@@ -19,6 +19,15 @@
       ]
     },
     {
+      "source": "/vendor/pdfjs-dist/(.*)/build/pdf.worker.min.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
       "source": "/office/(.*)/soffice.wasm.gz",
       "headers": [
         {

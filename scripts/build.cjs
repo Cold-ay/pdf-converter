@@ -22,7 +22,14 @@ async function build() {
     for (const [url, pkg, version, file] of scripts) {
         const installed = require(path.resolve('node_modules', pkg, 'package.json')).version;
         if (version !== installed) throw new Error('Mismatched browser dependency: ' + pkg);
-        const destination = path.join('vendor', pkg, file);
+        let directory = path.join('vendor', pkg);
+        if (pkg === 'pdfjs-dist') {
+            directory = path.join(directory, version);
+            for (const asset of ['build/pdf.worker.min.js', 'cmaps', 'standard_fonts']) {
+                await copy(path.join('node_modules', pkg, asset), path.join(directory, asset));
+            }
+        }
+        const destination = path.join(directory, file);
         await copy(path.join('node_modules', pkg, file), destination);
         html = html.replace(url, './' + destination);
     }
@@ -33,9 +40,6 @@ async function build() {
         }
     }
     await fs.writeFile('public/index.html', html);
-    for (const file of ['build/pdf.worker.min.js', 'cmaps', 'standard_fonts']) {
-        await copy('node_modules/pdfjs-dist/' + file, 'vendor/pdfjs-dist/' + file);
-    }
     await copy('node_modules/heic-to/dist/iife/heic-to.js', 'vendor/heic/heic-to.js');
     for (const file of ['tesseract.min.js', 'worker.min.js', 'tesseract.min.js.LICENSE.txt', 'worker.min.js.LICENSE.txt']) {
         await copy('node_modules/tesseract.js/dist/' + file, 'vendor/ocr/' + file);

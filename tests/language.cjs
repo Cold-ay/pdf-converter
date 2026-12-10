@@ -86,11 +86,17 @@ async function test(url) {
                 await language('en');
                 await language('zh-Hant');
                 assert.equal(await page.locator('#ocr-language').inputValue(), 'eng');
-                // Hold the real PDF worker request to switch while a conversion is active.
+                // Pause the next file read so cached workers cannot finish before the clicks.
                 await page.goto(url + '/#pdf-to-text');
-                let resume;
-                const waitForResume = new Promise(resolve => { resume = resolve; });
-                await page.route('**/pdf.worker.min.js', async route => { await waitForResume; await route.continue(); });
+                await page.evaluate(() => {
+                    const read = File.prototype.arrayBuffer;
+                    const gate = new Promise(resolve => { window.resumeTestFileRead = resolve; });
+                    File.prototype.arrayBuffer = async function () {
+                        delete File.prototype.arrayBuffer;
+                        await gate;
+                        return read.call(this);
+                    };
+                });
                 try {
                     await page.locator('#file-input').setInputFiles(fixture('layout-word.pdf'));
                     await page.locator('#processing-state').waitFor();
@@ -98,7 +104,7 @@ async function test(url) {
                     assert.equal(await page.locator('#status-text').innerText(), 'Reading your file…');
                     await language('zh-Hant');
                     assert.equal(await page.locator('#status-text').innerText(), '正在讀取檔案…');
-                } finally { resume(); }
+                } finally { await page.evaluate(() => window.resumeTestFileRead()); }
                 await page.locator('#text-preview').waitFor();
                 assert.match(await page.locator('#text-preview').inputValue(), /Landscape section/);
                 assert.equal(await page.locator('#text-summary').innerText(), '每頁均有可選取的文字。');
