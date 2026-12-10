@@ -8,6 +8,9 @@ The production site processes document contents in the browser and serves its li
 
 | Tool | What it produces |
 | --- | --- |
+| [Document scanner](https://pdf-converter-opal.vercel.app/#scan-pdf) | Capture a page with a mobile camera or import photos. Crop with touch handles or sliders, rotate, adjust contrast and reorder pages. Save a multipage PDF at A4, US Letter or photo size, with an optional OCR step. |
+| [Page numbers](https://pdf-converter-opal.vercel.app/#page-numbers) | Add selectable page numbers to a page range. Set the starting number, format, position, font size and margin. Preview the first affected page before saving. |
+| [Watermark](https://pdf-converter-opal.vercel.app/#watermark) | Apply a text watermark (including Traditional Chinese) or a PNG/JPEG logo. Choose the page range, position, size, angle and opacity. The original page content stays selectable where it was selectable in the source. |
 | [PDF to Image](https://pdf-converter-opal.vercel.app/#pdf-to-img) | A PNG, JPEG or TIFF for each page, at the selected resolution. |
 | [Image to PDF](https://pdf-converter-opal.vercel.app/#img-to-pdf) | One PDF from PNG, JPEG or WebP images. Choose A4 or match each image's dimensions. |
 | [Word to PDF](https://pdf-converter-opal.vercel.app/#word-to-pdf) | A searchable PDF from DOCX using LibreOffice Writer, or an image PDF using Quick preview. |

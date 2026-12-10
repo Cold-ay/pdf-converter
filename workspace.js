@@ -1,4 +1,7 @@
 const toolCatalog = {
+    'scan-pdf': { name: 'Document scanner', group: 'Scan & edit', icon: 'scan-line', from: 'Photos', to: 'PDF', accept: '.jpg,.jpeg,.png,.webp,.heic,.heif', multiple: true, pick: 'Choose photos', description: 'Photograph your pages, crop the edges and save them as one PDF.', related: ['ocr', 'page-numbers'] },
+    'page-numbers': { name: 'Page numbers', group: 'Scan & edit', icon: 'list-ordered', from: 'PDF', to: 'PDF', accept: '.pdf', pick: 'Select PDF', sample: true, description: 'Number selected pages with a starting number, position and margin of your choice.', related: ['watermark', 'merge-pdf'] },
+    watermark: { name: 'Watermark', group: 'Scan & edit', icon: 'stamp', from: 'PDF', to: 'PDF', accept: '.pdf', pick: 'Select PDF', sample: true, description: 'Place text or a logo on selected pages and adjust its size, angle and opacity.', related: ['page-numbers', 'compare-pdf'] },
     'pdf-to-img': { name: 'PDF to Image', group: 'Convert files', icon: 'file-image', from: 'PDF', to: 'PNG', accept: '.pdf', pick: 'Select PDF', description: 'Export each page as a PNG, JPEG or TIFF image.', sample: true, related: ['split-pdf', 'img-to-pdf'] },
     'img-to-pdf': { name: 'Image to PDF', group: 'Convert files', icon: 'images', from: 'Image', to: 'PDF', accept: '.png,.jpg,.jpeg,.webp', pick: 'Select images', multiple: true, description: 'Collect your photos and graphics in a single PDF.', related: ['heic', 'merge-pdf'] },
     'word-to-pdf': { name: 'Word to PDF', group: 'Convert files', icon: 'file-type-2', from: 'DOCX', to: 'PDF', accept: '.docx', pick: 'Select Word Document', description: 'Convert a Word document and check its layout against a reference.', related: ['compare-pdf', 'split-pdf'] },
@@ -96,6 +99,11 @@ function mountWorkspace() {
             if (matchMedia('(max-width: 740px)').matches) document.getElementById('workspace-main').focus();
         }
     };
+    document.getElementById('mobile-scan').onclick = () => {
+        if (busy) return;
+        switchMode('scan-pdf');
+        document.getElementById('workspace-main').focus();
+    };
     nav.addEventListener('click', selectTool);
     document.getElementById('related-links').addEventListener('click', selectTool);
     document.getElementById('pick-files').addEventListener('click', () => els.fileInput.click());
@@ -134,6 +142,7 @@ function drawWorkspace(mode) {
         else button.removeAttribute('aria-current');
     }
     toggleToolDrawer(false);
+    document.getElementById('mobile-scan').hidden = mode === 'scan-pdf';
     document.getElementById('tool-query').value = '';
     filterTools();
     uiText(document.getElementById('mode-group'), tool.group);
@@ -154,6 +163,7 @@ function drawWorkspace(mode) {
     const excelUnavailable = mode === 'excel-to-pdf' && !officeAvailable;
     document.getElementById('excel-host').classList.toggle('hidden', !excelUnavailable);
     document.getElementById('pick-files').disabled = excelUnavailable;
+    document.getElementById('scan-capture').classList.toggle('hidden', mode !== 'scan-pdf');
     uiText(els.uploadBtnText, tool.pick);
     uiText(document.getElementById('source-heading'), tool.multiple ? 'Source files' : 'Source file');
     uiText(document.getElementById('drop-title'), mode === 'compare-pdf' ? 'Drop your converted PDF here' :

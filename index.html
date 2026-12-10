@@ -25,6 +25,8 @@
     <script defer src="./features/comparison.js"></script>
     <script defer src="./features/workbook.js"></script>
     <script defer src="./features/scans.js"></script>
+    <script defer src="./features/camera.js"></script>
+    <script defer src="./features/marks.js"></script>
     <script defer src="./app.js"></script>
 </head>
 <body>
@@ -45,7 +47,8 @@
     <div class="workspace-shell">
         <aside class="sidebar" aria-label="Tool library">
             <div class="library-heading"><span>Tool library</span></div>
-            <button id="mobile-tools" class="mobile-tools" type="button" aria-controls="tool-drawer" aria-expanded="false"><i data-lucide="layout-grid"></i> Choose a tool <i data-lucide="chevron-down"></i></button>
+            <div class="mobile-tools-bar"><button id="mobile-tools" class="mobile-tools" type="button" aria-controls="tool-drawer" aria-expanded="false"><i data-lucide="layout-grid"></i> Choose a tool <i data-lucide="chevron-down"></i></button>
+                <button id="mobile-scan" class="secondary-button" type="button"><i data-lucide="camera"></i> Scan document</button></div>
             <div id="tool-drawer">
                 <label class="tool-search"><i data-lucide="search"></i><input id="tool-query" type="search" aria-label="Find a tool" placeholder="Find a tool"><kbd>/</kbd></label>
                 <nav id="tool-nav" aria-label="Conversion tools"></nav>
@@ -73,6 +76,8 @@
                     <h3 id="drop-title">Drop your PDF here</h3>
                     <p id="upload-hint">Choose a PDF from your device.</p>
                     <input type="file" id="file-input" class="hidden" aria-label="File upload">
+                    <input type="file" id="scan-camera-input" class="hidden" accept="image/*" capture="environment" aria-label="Take photo">
+                    <button type="button" id="scan-capture" class="primary-button hidden"><i data-lucide="camera"></i> Take photo</button>
                     <button type="button" id="pick-files" class="primary-button"><i data-lucide="folder-open"></i><span id="upload-btn-text">Select PDF</span></button>
                     <button type="button" id="sample-button" class="sample-button"><i data-lucide="play"></i> Try a sample PDF</button>
                 </div>
@@ -99,6 +104,67 @@
                 </div>
                 <p id="excel-host" class="field-help hidden">The office engine needs a supported browser on the hosted site. <a class="text-link" href="https://pdf-converter-opal.vercel.app/#excel-to-pdf">Open Excel to PDF</a></p>
             </section>
+            <section id="scan-staging" class="work-panel form-panel hidden" aria-labelledby="scan-heading">
+                <div class="panel-heading"><h2 id="scan-heading">Scanned pages</h2><span id="scan-counter" class="format-caption"></span></div>
+                <div class="scan-navigation">
+                    <button type="button" id="scan-prev" class="secondary-button" aria-label="Previous page"><i data-lucide="chevron-left"></i></button>
+                    <select id="scan-active" aria-label="Page to edit"></select>
+                    <button type="button" id="scan-next" class="secondary-button" aria-label="Next page"><i data-lucide="chevron-right"></i></button>
+                </div>
+                <div class="scan-bed">
+                    <div class="scan-sheet">
+                        <canvas id="scan-preview" aria-label="Scan preview"></canvas>
+                        <div class="scan-mask" aria-hidden="true"><span></span></div>
+                        <div id="scan-crop-box" aria-hidden="true"></div>
+                    </div>
+                </div>
+                <p class="field-help">Drag the corners to crop, or use the crop controls below.</p>
+                <details id="scan-crop-controls"><summary>Crop controls</summary><div class="edit-grid">
+                    <label>Left edge<input type="range" data-edge="left" min="0" max="100" value="0"></label>
+                    <label>Top edge<input type="range" data-edge="top" min="0" max="100" value="0"></label>
+                    <label>Right edge<input type="range" data-edge="right" min="0" max="100" value="100"></label>
+                    <label>Bottom edge<input type="range" data-edge="bottom" min="0" max="100" value="100"></label>
+                </div><button type="button" id="scan-uncrop" class="text-link">Reset crop</button></details>
+                <div class="edit-grid">
+                    <label>Page filter<select id="scan-filter"><option value="color">Original colour</option><option value="gray">Grayscale</option><option value="paper">Document contrast</option></select></label>
+                    <label>Page size<select id="scan-size"><option value="a4">A4</option><option value="letter">US Letter</option><option value="fit">Match each image</option></select></label>
+                </div>
+                <div class="edit-actions">
+                    <button type="button" id="scan-rotate" class="secondary-button"><i data-lucide="rotate-cw"></i> Rotate 90°</button>
+                    <button type="button" id="scan-earlier" class="secondary-button">Move earlier</button>
+                    <button type="button" id="scan-later" class="secondary-button">Move later</button>
+                    <button type="button" id="scan-remove" class="text-link">Remove page</button>
+                </div>
+                <div class="edit-actions scan-add"><button type="button" id="scan-more-camera" class="secondary-button"><i data-lucide="camera"></i> Take photo</button><button type="button" id="scan-more-files" class="secondary-button">Add photos</button></div>
+                <div class="form-actions"><button type="button" data-reset class="secondary-button">Cancel</button><button type="button" id="scan-save" class="primary-button">Save scanned PDF</button></div>
+            </section>
+            <form id="marks-staging" class="work-panel form-panel hidden">
+                <h2 id="marks-heading">Edit pages</h2><p id="marks-source" class="field-help"></p>
+                <div class="edit-grid">
+                    <label>Apply to pages<input id="marks-range" class="field" placeholder="All pages" aria-describedby="marks-range-help"></label>
+                    <label>Position<select id="marks-position"></select></label>
+                </div>
+                <p id="marks-range-help" class="field-help">Leave blank for all pages, or enter a range such as 2, 4–6.</p>
+                <fieldset id="number-settings" class="edit-grid">
+                    <label>Starting number<input id="number-start" class="field" type="number" min="0" max="999999" value="1" required></label>
+                    <label>Number format<select id="number-format"><option value="number">Number only</option><option value="total">Number / last number</option></select></label>
+                    <label>Font size (pt)<input id="number-size" class="field" type="number" min="6" max="72" value="12" required></label>
+                    <label>Margin (pt)<input id="number-margin" class="field" type="number" min="0" max="144" value="24" required></label>
+                </fieldset>
+                <fieldset id="watermark-settings">
+                    <div class="edit-grid">
+                        <label>Watermark type<select id="watermark-kind"><option value="text">Text</option><option value="image">Logo image</option></select></label>
+                        <label id="watermark-text-field">Watermark text<input id="watermark-text" class="field" maxlength="160" placeholder="Enter watermark text"></label>
+                        <label id="watermark-image-field" class="hidden">Logo (PNG or JPEG)<span class="local-file"><input type="file" id="watermark-logo" accept=".png,.jpg,.jpeg" aria-label="Logo (PNG or JPEG)"><span class="browse-caption">Choose file</span><span class="file-caption">No file selected</span></span></label>
+                        <label>Opacity (%)<input id="watermark-opacity" class="field" type="number" min="1" max="100" value="30" required></label>
+                        <label>Width (% of page)<input id="watermark-width" class="field" type="number" min="5" max="95" value="55" required></label>
+                        <label>Angle (degrees)<input id="watermark-angle" class="field" type="number" min="-180" max="180" value="35" required></label>
+                        <label id="watermark-color-field">Text colour<input id="watermark-color" type="color" value="#475569"></label>
+                    </div>
+                </fieldset>
+                <figure id="marks-preview" class="hidden"><canvas id="marks-canvas"></canvas><figcaption id="marks-preview-label" class="field-help"></figcaption></figure>
+                <div class="form-actions"><button type="button" data-reset class="secondary-button">Cancel</button><button type="button" id="marks-show-preview" class="secondary-button">Preview first affected page</button><button type="submit" id="marks-save" class="primary-button">Save PDF</button></div>
+            </form>
             <section id="split-staging" class="work-panel form-panel hidden">
                 <h2>Choose pages</h2><p id="split-source" class="subtle"></p>
                 <label for="split-range">Pages to keep</label><input id="split-range" class="field" autocomplete="off" aria-describedby="split-help split-count">
@@ -224,6 +290,7 @@
             </div>
         </div>
 
+        <button type="button" id="scan-ocr-action" class="secondary-button hidden">Recognize scanned text (OCR)</button>
         <div id="compare-word-action" class="hidden work-panel form-panel"><h2>Check the Word layout</h2><p class="subtle">Compare this output with a PDF saved from Microsoft Word.</p><button type="button" id="compare-word" class="secondary-button">Compare with Word export</button></div>
 <section id="text-result" class="work-panel form-panel hidden">
                 <h2>Extracted text</h2><p id="text-summary" class="subtle"></p>

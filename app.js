@@ -314,6 +314,8 @@ function resetUI() {
     els.singleDownBtn.onclick = null;
     els.downFilename.textContent = '';
     resetDocumentTools();
+    clearScan();
+    clearMarks();
     clearComparison();
     clearWorkbook();
     uiText(document.getElementById('result-title'), 'Conversion complete');
@@ -346,6 +348,7 @@ function handleFiles(e) {
     if (currentMode === 'merge-pdf' || currentMode === 'heic') return addQueueFiles(files);
     if (currentMode === 'encrypt-pdf') return showEncryptStaging(files[0]);
     if (currentMode === 'compare-pdf') return stageComparison(files[0]);
+    if (currentMode === 'scan-pdf') return addScanPhotos(files);
     return processFiles(files);
 }
 
@@ -400,6 +403,8 @@ async function processFiles(files) {
             case 'word-to-pdf': return processWordToPdf(file);
             case 'unlock-pdf': return processUnlockPdf(file);
             case 'split-pdf': return stageSplit(file);
+            case 'page-numbers':
+            case 'watermark': return stageMarks(file);
             case 'pdf-to-text': return extractText(file);
             case 'ocr': return makeSearchable(file);
             case 'excel-to-pdf': return stageWorkbook(file);
