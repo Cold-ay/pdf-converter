@@ -22,7 +22,7 @@ function toolButton(id, related = false) {
     button.dataset.mode = id;
     const icon = document.createElement('i');
     icon.dataset.lucide = tool.icon;
-    button.append(icon, document.createTextNode(tool.name));
+    button.append(icon, messageText(tool.name));
     if (related) {
         const arrow = document.createElement('i');
         arrow.dataset.lucide = 'arrow-up-right';
@@ -43,7 +43,8 @@ function filterTools() {
         let visible = 0;
         for (const button of group.querySelectorAll('.nav-tool')) {
             const tool = toolCatalog[button.dataset.mode];
-            button.hidden = ![tool.name, tool.from, tool.to, tool.description].join(' ').toLowerCase().includes(query);
+            const terms = [tool.name, tool.from, tool.to, tool.description];
+            button.hidden = !terms.concat(terms.map(term => translate(term, 'zh-Hant'))).join(' ').toLowerCase().includes(query);
             if (!button.hidden) visible++;
         }
         group.hidden = !visible;
@@ -60,13 +61,16 @@ function mountWorkspace() {
             const group = document.createElement('div');
             group.className = 'nav-group';
             const heading = document.createElement('h2');
-            heading.textContent = tool.group;
+            uiText(heading, tool.group);
             group.append(heading);
             nav.append(group);
             groups.set(tool.group, group);
         }
         groups.get(tool.group).append(toolButton(id));
     }
+    document.addEventListener('ui-language-change', () => {
+        document.title = translate(toolCatalog[currentMode].name) + ' · Universal Converter';
+    });
     document.getElementById('tool-query').addEventListener('input', filterTools);
     document.getElementById('mobile-tools').addEventListener('click', e => {
         toggleToolDrawer(e.currentTarget.getAttribute('aria-expanded') !== 'true');
@@ -120,7 +124,7 @@ function mountWorkspace() {
 function updateOutputDiagram() {
     const to = currentMode === 'pdf-to-img' ? document.getElementById('fmt-select').selectedOptions[0].textContent :
         currentMode === 'heic' ? document.getElementById('heic-format').value : toolCatalog[currentMode].to;
-    document.getElementById('diagram-to').textContent = to.toUpperCase();
+    uiText(document.getElementById('diagram-to'), to.toUpperCase());
 }
 
 function drawWorkspace(mode) {
@@ -132,31 +136,31 @@ function drawWorkspace(mode) {
     toggleToolDrawer(false);
     document.getElementById('tool-query').value = '';
     filterTools();
-    document.getElementById('mode-group').textContent = tool.group;
+    uiText(document.getElementById('mode-group'), tool.group);
     els.modeTitle.replaceChildren();
     const [from, to] = tool.name.split(' to ');
-    els.modeTitle.append(from);
+    els.modeTitle.append(messageText(from));
     if (to) {
         const joining = document.createElement('em');
-        joining.textContent = 'to';
-        els.modeTitle.append(' ', joining, ' ' + to);
+        uiText(joining, 'to');
+        els.modeTitle.append(' ', joining, ' ', messageText(to));
     }
-    document.title = tool.name + ' · Universal Converter';
-    els.modeDesc.textContent = tool.description;
-    document.getElementById('diagram-from').textContent = tool.from.toUpperCase();
+    document.title = translate(tool.name) + ' · Universal Converter';
+    uiText(els.modeDesc, tool.description);
+    uiText(document.getElementById('diagram-from'), tool.from.toUpperCase());
     updateOutputDiagram();
     els.fileInput.accept = tool.accept;
     els.fileInput.multiple = Boolean(tool.multiple);
     const excelUnavailable = mode === 'excel-to-pdf' && !officeAvailable;
     document.getElementById('excel-host').classList.toggle('hidden', !excelUnavailable);
     document.getElementById('pick-files').disabled = excelUnavailable;
-    els.uploadBtnText.textContent = tool.pick;
-    document.getElementById('source-plural').textContent = tool.multiple ? 's' : '';
-    document.getElementById('drop-title').textContent = mode === 'compare-pdf' ? 'Drop your converted PDF here' :
-        tool.multiple ? 'Drop your files here' : tool.accept === '.pdf' ? 'Drop your PDF here' : 'Drop your file here';
+    uiText(els.uploadBtnText, tool.pick);
+    uiText(document.getElementById('source-heading'), tool.multiple ? 'Source files' : 'Source file');
+    uiText(document.getElementById('drop-title'), mode === 'compare-pdf' ? 'Drop your converted PDF here' :
+        tool.multiple ? 'Drop your files here' : tool.accept === '.pdf' ? 'Drop your PDF here' : 'Drop your file here');
     document.getElementById('accepted-label').textContent = tool.accept.replaceAll('.', '').split(',').join(' / ');
-    els.uploadHint.textContent = mode === 'compare-pdf' ? 'Choose the output first, then the reference.' :
-        tool.multiple ? 'Select several files from your device.' : 'Or choose one from your device.';
+    uiText(els.uploadHint, mode === 'compare-pdf' ? 'Choose the output first, then the reference.' :
+        tool.multiple ? 'Select several files from your device.' : 'Or choose one from your device.');
     document.getElementById('sample-button').classList.toggle('hidden', !tool.sample || location.protocol === 'file:');
     const controls = [...document.querySelectorAll('[data-settings]')];
     controls.forEach(el => el.classList.toggle('hidden', el.dataset.settings !== mode));

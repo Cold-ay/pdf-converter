@@ -9,6 +9,8 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23173f39'/%3E%3Cpath d='M8 9h12v15H8z' fill='%23dceda1'/%3E%3Cpath d='M13 6h11v15H13z' fill='%23faf9ef' stroke='%23173f39' stroke-width='1.5'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="./styles/app.css">
     <link rel="stylesheet" href="./styles/workspace.css">
+    <script defer src="./locales.js"></script>
+    <script defer src="./i18n.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script defer id="pdfjs-script" src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
@@ -33,6 +35,10 @@
             <div class="masthead-actions">
                 <details class="privacy"><summary><span class="local-dot"></span> Local processing</summary><p>Document contents stay in this browser. Some tools download a conversion engine or language data on first use.</p></details>
                 <a class="source-link" href="https://github.com/Cold-ay/pdf-converter" target="_blank" rel="noopener" aria-label="View source on GitHub"><i data-lucide="github"></i><span>GitHub</span><i data-lucide="arrow-up-right"></i></a>
+            </div>
+            <div class="language-switch" role="group" aria-label="Language / 語言">
+                <button type="button" lang="zh-Hant" data-language="zh-Hant" aria-label="繁體中文" aria-pressed="false">繁中</button>
+                <button type="button" lang="en" data-language="en" aria-pressed="true">English</button>
             </div>
         </div>
     </header>
@@ -61,7 +67,7 @@
             </section>
             <p id="workspace-error" role="alert" class="tool-error hidden"></p>
             <section id="drop-zone" class="work-panel">
-                <div class="panel-heading"><h2>Source file<span id="source-plural"></span></h2><span class="format-caption" id="accepted-label">PDF</span></div>
+                <div class="panel-heading"><h2><span id="source-heading">Source file</span></h2><span class="format-caption" id="accepted-label">PDF</span></div>
                 <div class="drop-target">
                     <span class="upload-symbol"><i data-lucide="file-up"></i></span>
                     <h3 id="drop-title">Drop your PDF here</h3>
@@ -81,7 +87,7 @@
                     </div>
                     <div id="tool-office" class="settings-controls hidden" data-settings="word-to-pdf">
                         <label>Conversion method<select id="word-engine" aria-label="Word conversion method"><option value="writer">Office layout (searchable PDF)</option><option value="preview">Quick preview (image PDF)</option></select></label>
-                        <label id="word-font-label">Original fonts (optional)<input id="word-fonts" type="file" multiple accept=".ttf,.otf,.ttc"></label>
+                        <label id="word-font-label">Original fonts (optional)<span class="local-file"><input id="word-fonts" type="file" multiple accept=".ttf,.otf,.ttc" aria-label="Original fonts (optional)"><span class="browse-caption" aria-hidden="true">Choose files</span><span class="file-caption" aria-hidden="true">No file selected</span></span></label>
                         <a id="word-host" class="text-link hidden" href="https://pdf-converter-opal.vercel.app/#word-to-pdf">Open office layout converter</a>
                         <p id="word-help" class="field-help"></p>
                     </div>
@@ -103,12 +109,12 @@
             <section id="compare-staging" class="work-panel form-panel hidden">
                 <h2>Choose a reference</h2><p id="compare-source" class="subtle"></p>
                 <p>Use the PDF saved directly from Word, or another PDF of the intended layout.</p>
-                <label class="file-label">Reference PDF<input type="file" id="reference-file" accept=".pdf,application/pdf"></label>
+                <label class="file-label">Reference PDF<span class="local-file"><input type="file" id="reference-file" accept=".pdf,application/pdf" aria-label="Reference PDF"><span class="browse-caption" aria-hidden="true">Choose file</span><span class="file-caption" aria-hidden="true">No file selected</span></span></label>
                 <div class="form-actions"><button type="button" class="secondary-button" data-reset>Choose another converted PDF</button><button type="button" id="compare-start" class="primary-button" disabled>Compare pages</button></div>
             </section>
             <section id="excel-staging" class="work-panel form-panel hidden">
                 <h2>Workbook print settings</h2><p id="excel-source" class="subtle"></p>
-                <div class="settings-controls"><label>Worksheet<select id="excel-sheet"></select></label><label>Orientation<select id="excel-orientation"><option value="">As saved</option><option>Portrait</option><option>Landscape</option></select></label><label>Scaling<select id="excel-scale"><option value="width">Fit one page wide</option><option value="saved">As saved</option></select></label><label>Original fonts (optional)<input id="excel-fonts" type="file" multiple accept=".ttf,.otf,.ttc"></label></div>
+                <div class="settings-controls"><label>Worksheet<select id="excel-sheet"></select></label><label>Orientation<select id="excel-orientation"><option value="">As saved</option><option value="Portrait">Portrait</option><option value="Landscape">Landscape</option></select></label><label>Scaling<select id="excel-scale"><option value="width">Fit one page wide</option><option value="saved">As saved</option></select></label><label>Original fonts (optional)<span class="local-file"><input id="excel-fonts" type="file" multiple accept=".ttf,.otf,.ttc" aria-label="Original fonts (optional)"><span class="browse-caption" aria-hidden="true">Choose files</span><span class="file-caption" aria-hidden="true">No file selected</span></span></label></div>
                 <div class="form-actions"><button type="button" class="secondary-button" data-reset>Choose another workbook</button><button type="button" id="excel-start" class="primary-button">Export PDF</button></div>
             </section>
 

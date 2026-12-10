@@ -33,7 +33,7 @@ function resetDocumentTools() {
     for (const id of ['split-staging', 'text-result', 'workspace-error', 'compare-word-action']) byId(id).classList.add('hidden');
     byId('compare-word').onclick = null;
     byId('text-preview').value = '';
-    byId('copy-text').textContent = 'Copy text';
+    uiText(byId('copy-text'), 'Copy text');
 }
 
 async function readEditablePdf(file) {
@@ -83,7 +83,7 @@ function parsePageRange(value, pageCount) {
         if (!range) throw new Error('Enter page numbers or ranges, for example 1, 3–5.');
         const first = Number(range[1]), last = Number(range[2] || range[1]);
         if (first < 1 || last > pageCount || last < first || first > pageCount) {
-            throw new Error('Use ascending ranges between 1 and ' + pageCount + '.');
+            throw messageError('Use ascending ranges between 1 and {count}.', { count: pageCount });
         }
         for (let number = first; number <= last; number++) pages.add(number - 1);
     }
@@ -94,11 +94,11 @@ function updateSplitRange() {
     if (!splitDocument) return;
     try {
         const pages = parsePageRange(byId('split-range').value, splitDocument.pdf.getPageCount());
-        byId('split-count').textContent = pages.length + (pages.length === 1 ? ' page selected' : ' pages selected');
+        uiText(byId('split-count'), pages.length === 1 ? '{count} page selected' : '{count} pages selected', { count: pages.length });
         byId('split-start').disabled = false;
         byId('split-range').setAttribute('aria-invalid', 'false');
     } catch (error) {
-        byId('split-count').textContent = error.message;
+        uiText(byId('split-count'), error.uiMessage || error.message);
         byId('split-start').disabled = true;
         byId('split-range').setAttribute('aria-invalid', 'true');
     }
@@ -109,7 +109,7 @@ async function stageSplit(file) {
     const count = pdf.getPageCount();
     if (!count) throw new Error('This PDF has no pages.');
     splitDocument = { file, pdf };
-    byId('split-source').textContent = file.name + ' · ' + count + (count === 1 ? ' page' : ' pages');
+    uiText(byId('split-source'), count === 1 ? '{name} · {count} page' : '{name} · {count} pages', { name: file.name, count });
     byId('split-range').value = count === 1 ? '1' : '1–' + count;
     updateSplitRange();
     els.processing.classList.add('hidden');
@@ -125,7 +125,7 @@ byId('split-start').addEventListener('click', () => runConversion(async () => {
     const out = await PDFLib.PDFDocument.create();
     for (const page of await out.copyPages(pdf, numbers)) out.addPage(page);
     showSingleDownload(new Blob([await out.save()], { type: 'application/pdf' }), fileStem(file) + '-pages.pdf');
-    byId('result-meta').textContent = numbers.length + ' of ' + pdf.getPageCount() + ' pages extracted';
+    uiText(byId('result-meta'), '{count} of {total} pages extracted', { count: numbers.length, total: pdf.getPageCount() });
     splitDocument = null;
 }));
 
@@ -133,7 +133,7 @@ async function extractText(file) {
     const pdf = await readDisplayPdf(file);
     const pages = [], empty = [];
     for (let i = 1; i <= pdf.numPages; i++) {
-        els.status.textContent = 'Reading page ' + i + ' of ' + pdf.numPages + '…';
+        uiText(els.status, 'Reading page {page} of {total}…', { page: i, total: pdf.numPages });
         const page = await pdf.getPage(i);
         const text = await pageText(page);
         pages.push(text);
@@ -147,10 +147,10 @@ async function extractText(file) {
     } else {
         els.processing.classList.add('hidden');
         els.output.classList.remove('hidden');
-        byId('result-title').textContent = 'No selectable text found';
+        uiText(byId('result-title'), 'No selectable text found');
     }
-    byId('result-meta').textContent = pages.length + (pages.length === 1 ? ' page checked' : ' pages checked');
-    byId('text-summary').textContent = empty.length ? 'No selectable text on pages ' + empty.join(', ') + '. Use OCR for scanned content.' : 'Text found on every page.';
+    uiText(byId('result-meta'), pages.length === 1 ? '{count} page checked' : '{count} pages checked', { count: pages.length });
+    uiText(byId('text-summary'), empty.length ? 'No selectable text on pages {pages}. Use OCR for scanned content.' : 'Text found on every page.', { pages: empty.join(', ') });
     byId('text-preview').classList.toggle('hidden', !hasText);
     byId('text-preview').value = text;
     byId('copy-text').classList.toggle('hidden', !hasText);
@@ -163,11 +163,11 @@ byId('copy-text').addEventListener('click', async () => {
     const preview = byId('text-preview');
     try {
         await navigator.clipboard.writeText(preview.value);
-        byId('copy-text').textContent = 'Copied';
+        uiText(byId('copy-text'), 'Copied');
     } catch {
         preview.focus();
         preview.select();
-        byId('copy-text').textContent = 'Text selected — copy to clipboard';
+        uiText(byId('copy-text'), 'Text selected — copy to clipboard');
     }
 });
 byId('text-ocr').addEventListener('click', () => {

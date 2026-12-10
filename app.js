@@ -117,12 +117,12 @@ function addQueueFiles(files) {
     const heic = currentMode === 'heic';
     const allowed = toolCatalog[currentMode].accept;
     if (files.some(file => !acceptsFile(allowed, file))) {
-        return showError('Choose only ' + allowed.split(',').join(' or ') + ' files.');
+        return showError(phrase('Choose only {formats} files.', { formats: allowed.split(',').join(', ') }));
     }
     if (files.length === 0) return;
     mergeFiles.push(...files);
-    document.getElementById('queue-title').textContent = heic ? 'Photos in output order' : 'Files to merge';
-    els.mergeStartBtn.textContent = heic ? 'Convert photos' : 'Merge PDFs';
+    uiText(document.getElementById('queue-title'), heic ? 'Photos in output order' : 'Files to merge');
+    uiText(els.mergeStartBtn, heic ? 'Convert photos' : 'Merge PDFs');
     els.dropZone.classList.add('hidden');
     els.mergeStaging.classList.remove('hidden');
     renderMergeList();
@@ -167,11 +167,12 @@ function renderMergeList() {
         `;
         row.querySelector('p').textContent = file.name;
         const remove = row.querySelector('[data-merge-remove]');
+        uiAttribute(remove, 'aria-label', 'Remove file');
         for (const [direction, step] of [['up', -1], ['down', 1]]) {
             const move = document.createElement('button');
             move.type = 'button';
             move.className = 'p-1.5 rounded-lg';
-            move.setAttribute('aria-label', 'Move ' + file.name + ' ' + direction);
+            uiAttribute(move, 'aria-label', phrase(step < 0 ? 'Move {file} up' : 'Move {file} down', { file: file.name }));
             move.innerHTML = '<i data-lucide="chevron-' + direction + '" class="w-4 h-4"></i>';
             const next = idx + step;
             move.disabled = next < 0 || next >= mergeFiles.length;
@@ -185,9 +186,9 @@ function renderMergeList() {
     });
 
     const totalSize = mergeFiles.reduce((sum, f) => sum + f.size, 0);
-    els.mergePageSummary.textContent = mergeFiles.length > 0
-        ? `${mergeFiles.length} file${mergeFiles.length !== 1 ? 's' : ''} — ${formatFileSize(totalSize)} total`
-        : '';
+    const count = mergeFiles.length;
+    uiText(els.mergePageSummary, !count ? '' : count === 1 ? '{count} file — {size} total' : '{count} files — {size} total',
+        { count, size: formatFileSize(totalSize) });
 
     lucide.createIcons();
 
@@ -218,7 +219,7 @@ els.mergeStartBtn.addEventListener('click', () => {
     if (mergeFiles.length < (heic ? 1 : 2)) return;
     els.mergeStaging.classList.add('hidden');
     els.processing.classList.remove('hidden');
-    els.status.innerText = "Initializing...";
+    uiText(els.status, "Initializing...");
     runConversion(() => heic ? convertHeic([...mergeFiles]) : processMergePdf([...mergeFiles]));
 });
 
@@ -241,24 +242,24 @@ els.encryptStartBtn.addEventListener('click', () => {
     const pw = els.encryptPw.value;
     const pw2 = els.encryptPwConfirm.value;
     if (!pw) {
-        els.encryptPwError.textContent = 'Please enter a password.';
+        uiText(els.encryptPwError, 'Please enter a password.');
         els.encryptPwError.classList.remove('hidden');
         els.encryptPw.focus();
         return;
     }
     if (pw.length < 4) {
-        els.encryptPwError.textContent = 'Password must be at least 4 characters.';
+        uiText(els.encryptPwError, 'Password must be at least 4 characters.');
         els.encryptPwError.classList.remove('hidden');
         els.encryptPw.focus();
         return;
     }
     if (pw.length > 32 || /[^\x20-\x7e]/.test(pw)) {
-        els.encryptPwError.textContent = 'Use 4–32 printable ASCII characters; this PDF encryption library does not support other passwords.';
+        uiText(els.encryptPwError, 'Use 4–32 printable ASCII characters; this PDF encryption library does not support other passwords.');
         els.encryptPwError.classList.remove('hidden');
         return;
     }
     if (pw !== pw2) {
-        els.encryptPwError.textContent = 'Passwords do not match.';
+        uiText(els.encryptPwError, 'Passwords do not match.');
         els.encryptPwError.classList.remove('hidden');
         els.encryptPwConfirm.focus();
         return;
@@ -266,7 +267,7 @@ els.encryptStartBtn.addEventListener('click', () => {
     els.encryptPwError.classList.add('hidden');
     els.encryptStaging.classList.add('hidden');
     els.processing.classList.remove('hidden');
-    els.status.innerText = "Initializing...";
+    uiText(els.status, "Initializing...");
     runConversion(() => processEncryptPdf(encryptFile, pw));
 });
 
@@ -301,7 +302,9 @@ function switchMode(mode) {
 
 function showError(message) {
     const panel = document.getElementById('workspace-error');
-    panel.textContent = message;
+    // Keep a third-party engine's diagnostic available in either language.
+    const diagnostic = typeof message === 'string' && !Object.hasOwn(traditionalChinese, message);
+    uiText(panel, diagnostic ? phrase('{detail}', { detail: message }) : message);
     panel.classList.remove('hidden');
 }
 
@@ -313,7 +316,7 @@ function resetUI() {
     resetDocumentTools();
     clearComparison();
     clearWorkbook();
-    document.getElementById('result-title').textContent = 'Conversion complete';
+    uiText(document.getElementById('result-title'), 'Conversion complete');
     els.output.classList.add('hidden');
     els.processing.classList.add('hidden');
     els.dropZone.classList.remove('hidden');
@@ -338,7 +341,7 @@ function handleFiles(e) {
     document.getElementById('workspace-error').classList.add('hidden');
     if (!tool.multiple && files.length !== 1) return showError('Choose one file for this tool.');
     if (files.some(file => !acceptsFile(tool.accept, file))) {
-        return showError('Choose a file with one of these extensions: ' + tool.accept.split(',').join(', '));
+        return showError(phrase('Choose a file with one of these extensions: {formats}', { formats: tool.accept.split(',').join(', ') }));
     }
     if (currentMode === 'merge-pdf' || currentMode === 'heic') return addQueueFiles(files);
     if (currentMode === 'encrypt-pdf') return showEncryptStaging(files[0]);
@@ -359,7 +362,7 @@ async function runConversion(action, recover = resetUI) {
         recover();
         if (err.name !== 'AbortError') {
             console.error(err);
-            showError(err.message || (typeof err === 'string' && err) || 'Conversion failed. Try another file.');
+            showError(err.uiMessage || err.message || (typeof err === 'string' && err) || 'Conversion failed. Try another file.');
         }
     } finally {
         await Promise.allSettled([...pdfTasks].map(task => task.destroy()));
@@ -384,7 +387,7 @@ async function openPdf(options, tasks = pdfTasks) {
 function showProgress(message) {
     els.dropZone.classList.add('hidden');
     els.processing.classList.remove('hidden');
-    els.status.textContent = message;
+    uiText(els.status, message);
 }
 
 async function processFiles(files) {
@@ -493,6 +496,8 @@ async function processPdfToImg(file) {
         els.gallery.appendChild(div);
 
         const downloadBtn = div.querySelector('[data-download-url]');
+        uiAttribute(downloadBtn, 'title', 'Download');
+        uiText(div.querySelector('span'), 'Page {page}', { page: i });
         downloadBtn.addEventListener('click', async () => {
             downloadBtn.disabled = true;
             try {
@@ -503,19 +508,19 @@ async function processPdfToImg(file) {
             } catch (error) {
                 if (error.name === 'AbortError') return;
                 console.error(error);
-                alert("Unable to save the file. Please try again.");
+                alert(translate("Unable to save the file. Please try again."));
             } finally {
                 downloadBtn.disabled = false;
             }
         });
     }
     lucide.createIcons();
-    document.getElementById('result-meta').innerText = `${pdf.numPages} Pages Converted`;
+    uiText(document.getElementById('result-meta'), '{count} Pages Converted', { count: pdf.numPages });
 }
 
 // --- Engine 2: Image to PDF ---
 async function processImgToPdf(files) {
-    els.status.innerText = `Merging ${files.length} images...`;
+    uiText(els.status, 'Merging {count} images...', { count: files.length });
     let doc;
     const fit = document.getElementById('page-size-select').value === 'fit';
     for (const file of files) {
@@ -552,22 +557,22 @@ function updateWordOptions() {
     const office = wordEngine.value === 'writer';
     document.getElementById('word-host').classList.toggle('hidden', officeAvailable);
     document.getElementById('word-font-label').classList.toggle('hidden', !office);
-    document.getElementById('word-help').textContent = office
+    uiText(document.getElementById('word-help'), office
         ? 'Export locally using LibreOffice (about 80 MB on first use). Add the original fonts for a closer match. For an exact Word layout, save as PDF in Microsoft Word.'
-        : 'Image preview. Fonts and page breaks may differ from Word.';
+        : 'Image preview. Fonts and page breaks may differ from Word.');
 }
 wordEngine.addEventListener('change', updateWordOptions);
 
 async function processWordToPdf(file) {
     if (wordEngine.value === 'preview') return renderWordPreview(file);
-    els.status.textContent = 'Loading the office engine…';
+    uiText(els.status, 'Loading the office engine…');
     const blob = await exportOfficePdf(file, 'docx', document.getElementById('word-fonts').files,
-        message => { els.status.textContent = message; });
+        message => { uiText(els.status, message); });
     showSingleDownload(blob, file.name.replace(/\.docx$/i, '.pdf'));
 }
 
 async function renderWordPreview(file) {
-    els.status.innerText = "Rendering Word page layout...";
+    uiText(els.status, "Rendering Word page layout...");
     // Isolate document styles from Tailwind's resets and the application's CSS.
     const frame = document.createElement('iframe');
     frame.style.cssText = 'width:1600px;height:1200px;border:0';
@@ -589,7 +594,7 @@ async function renderWordPreview(file) {
         if (!pages.length) throw new Error('No renderable pages found in this Word document.');
         let doc;
         for (const [index, page] of pages.entries()) {
-            els.status.innerText = `Rendering Word page ${index + 1} of ${pages.length}...`;
+            uiText(els.status, 'Rendering Word page {page} of {total}...', { page: index + 1, total: pages.length });
             const bounds = page.getBoundingClientRect();
             const expectedHeight = parseFloat(frame.contentWindow.getComputedStyle(page).minHeight);
             if (expectedHeight && bounds.height > expectedHeight + 2) {
@@ -617,7 +622,7 @@ async function processMergePdf(files) {
     let totalPages = 0;
 
     for (let i = 0; i < files.length; i++) {
-        els.status.innerText = `Processing file ${i + 1} of ${files.length}: ${files[i].name}`;
+        uiText(els.status, 'Processing file {index} of {total}: {file}', { index: i + 1, total: files.length, file: files[i].name });
         const arrayBuffer = await files[i].arrayBuffer();
 
         let srcDoc;
@@ -625,7 +630,7 @@ async function processMergePdf(files) {
             srcDoc = await PDFDocument.load(arrayBuffer);
         } catch (err) {
             if (err.message && err.message.includes('encrypted')) {
-                alert(`"${files[i].name}" is password-protected. Please unlock it before merging.`);
+                alert(translate(phrase('"{file}" is password-protected. Please unlock it before merging.', { file: files[i].name })));
                 resetUI();
                 return;
             }
@@ -637,16 +642,16 @@ async function processMergePdf(files) {
         totalPages += pages.length;
     }
 
-    els.status.innerText = "Finalizing merged PDF...";
+    uiText(els.status, "Finalizing merged PDF...");
     const mergedBytes = await mergedPdf.save();
     const blob = new Blob([mergedBytes], { type: 'application/pdf' });
     showSingleDownload(blob, 'merged.pdf');
-    document.getElementById('result-meta').innerText = `${files.length} PDFs merged — ${totalPages} total pages`;
+    uiText(document.getElementById('result-meta'), '{files} PDFs merged — {pages} total pages', { files: files.length, pages: totalPages });
 }
 
 // --- Engine 5: Unlock PDF ---
 async function processUnlockPdf(file) {
-    els.status.innerText = "Checking encryption...";
+    uiText(els.status, "Checking encryption...");
     const arrayBuffer = await file.arrayBuffer();
     const { PDFDocument } = PDFLib;
 
@@ -663,7 +668,7 @@ async function processUnlockPdf(file) {
     }
 
     if (!isEncrypted) {
-        alert('This PDF is not encrypted. No unlock needed.');
+        alert(translate('This PDF is not encrypted. No unlock needed.'));
         resetUI();
         return;
     }
@@ -701,7 +706,7 @@ async function processUnlockPdf(file) {
     });
 
     for (let i = 1; i <= pdf.numPages; i++) {
-        els.status.innerText = `Rendering page ${i} of ${pdf.numPages}...`;
+        uiText(els.status, 'Rendering page {page} of {total}...', { page: i, total: pdf.numPages });
         const page = await pdf.getPage(i);
         const viewport = page.getViewport({ scale });
         const canvas = document.createElement('canvas');
@@ -724,16 +729,16 @@ async function processUnlockPdf(file) {
         doc.addImage(imgData, 'JPEG', 0, 0, pw, ph);
     }
 
-    els.status.innerText = "Saving unlocked PDF...";
+    uiText(els.status, "Saving unlocked PDF...");
     const blob = doc.output('blob');
     const outName = file.name.replace(/\.pdf$/i, '') + '-unlocked.pdf';
     showSingleDownload(blob, outName);
-    document.getElementById('result-meta').innerText = `Unlocked — ${pdf.numPages} pages`;
+    uiText(document.getElementById('result-meta'), 'Unlocked — {count} pages', { count: pdf.numPages });
 }
 
 // --- Engine 6: Encrypt PDF (PDF.js render → jsPDF with encryption) ---
 async function processEncryptPdf(file, password) {
-    els.status.innerText = "Reading PDF...";
+    uiText(els.status, "Reading PDF...");
     const arrayBuffer = await file.arrayBuffer();
 
     let pdf;
@@ -741,7 +746,7 @@ async function processEncryptPdf(file, password) {
         pdf = await openPdf({ data: arrayBuffer.slice(0) });
     } catch (err) {
         if (err.name === 'PasswordException') {
-            alert('This PDF is already encrypted. Please unlock it first.');
+            alert(translate('This PDF is already encrypted. Please unlock it first.'));
             resetUI();
             return;
         }
@@ -765,7 +770,7 @@ async function processEncryptPdf(file, password) {
     });
 
     for (let i = 1; i <= pdf.numPages; i++) {
-        els.status.innerText = `Encrypting page ${i} of ${pdf.numPages}...`;
+        uiText(els.status, 'Encrypting page {page} of {total}...', { page: i, total: pdf.numPages });
 
         const page = await pdf.getPage(i);
         const viewport = page.getViewport({ scale });
@@ -790,11 +795,11 @@ async function processEncryptPdf(file, password) {
         doc.addImage(imgData, 'JPEG', 0, 0, pw, ph);
     }
 
-    els.status.innerText = "Finalizing encrypted PDF...";
+    uiText(els.status, "Finalizing encrypted PDF...");
     const blob = doc.output('blob');
     const outName = file.name.replace(/\.pdf$/i, '') + '-encrypted.pdf';
     showSingleDownload(blob, outName);
-    document.getElementById('result-meta').innerText = `Encrypted — ${pdf.numPages} pages`;
+    uiText(document.getElementById('result-meta'), 'Encrypted — {count} pages', { count: pdf.numPages });
 }
 
 // --- Helpers ---
@@ -811,21 +816,21 @@ function readFileAsDataURL(file) {
 function getAcceptForFilename(filename, fallbackType) {
     const lower = filename.toLowerCase();
     if (lower.endsWith('.pdf')) {
-        return { description: 'PDF Document', accept: { 'application/pdf': ['.pdf'] } };
+        return { description: translate('PDF Document'), accept: { 'application/pdf': ['.pdf'] } };
     }
     if (lower.endsWith('.png')) {
-        return { description: 'PNG Image', accept: { 'image/png': ['.png'] } };
+        return { description: translate('PNG Image'), accept: { 'image/png': ['.png'] } };
     }
     if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
-        return { description: 'JPEG Image', accept: { 'image/jpeg': ['.jpg', '.jpeg'] } };
+        return { description: translate('JPEG Image'), accept: { 'image/jpeg': ['.jpg', '.jpeg'] } };
     }
     if (lower.endsWith('.tiff') || lower.endsWith('.tif')) {
-        return { description: 'TIFF Image', accept: { 'image/tiff': ['.tiff', '.tif'] } };
+        return { description: translate('TIFF Image'), accept: { 'image/tiff': ['.tiff', '.tif'] } };
     }
-    if (lower.endsWith('.txt')) return { description: 'Text file', accept: { 'text/plain': ['.txt'] } };
-    if (lower.endsWith('.zip')) return { description: 'ZIP archive', accept: { 'application/zip': ['.zip'] } };
+    if (lower.endsWith('.txt')) return { description: translate('Text file'), accept: { 'text/plain': ['.txt'] } };
+    if (lower.endsWith('.zip')) return { description: translate('ZIP archive'), accept: { 'application/zip': ['.zip'] } };
     if (fallbackType) {
-        return { description: 'File', accept: { [fallbackType]: [] } };
+        return { description: translate('File'), accept: { [fallbackType]: [] } };
     }
     return null;
 }
@@ -886,12 +891,12 @@ function showSingleDownload(blob, filename) {
         } catch (error) {
             if (error.name === 'AbortError') return;
             console.error(error);
-            alert("Unable to save the file. Please try again.");
+            alert(translate("Unable to save the file. Please try again."));
         } finally {
             els.singleDownBtn.disabled = false;
         }
     };
-    document.getElementById('result-meta').innerText = "File Ready";
+    uiText(document.getElementById('result-meta'), "File Ready");
 }
 
 mountWorkspace();

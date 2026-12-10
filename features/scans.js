@@ -9,7 +9,7 @@ async function convertHeic(files) {
     const pdf = byId('heic-format').value === 'pdf' ? await PDFLib.PDFDocument.create() : null;
     const zip = !pdf && files.length > 1 ? new JSZip() : null;
     for (const [index, file] of files.entries()) {
-        els.status.textContent = 'Converting photo ' + (index + 1) + ' of ' + files.length + '…';
+        uiText(els.status, 'Converting photo {index} of {total}…', { index: index + 1, total: files.length });
         const jpg = await HeicTo({ blob: file, type: 'image/jpeg', quality: .92 });
         if (pdf) {
             const image = await pdf.embedJpg(await jpg.arrayBuffer());
@@ -24,7 +24,7 @@ async function convertHeic(files) {
     }
     if (pdf) showSingleDownload(new Blob([await pdf.save()], { type: 'application/pdf' }), files.length === 1 ? fileStem(files[0]) + '.pdf' : 'photos.pdf');
     if (zip) showSingleDownload(await zip.generateAsync({ type: 'blob' }), 'photos.zip');
-    byId('result-meta').textContent = files.length + (files.length === 1 ? ' photo converted' : ' photos converted');
+    uiText(byId('result-meta'), files.length === 1 ? '{count} photo converted' : '{count} photos converted', { count: files.length });
 }
 
 async function startOcrWorker(progress) {
@@ -88,16 +88,15 @@ async function makeSearchable(file) {
     const empty = [];
     try {
         for (number = 1; number <= display.numPages; number++) {
-            const label = 'Page ' + number + ' of ' + display.numPages;
-            els.status.textContent = label + ' · Checking for text…';
+            uiText(els.status, 'Page {page} of {total} · Checking for text…', { page: number, total: display.numPages });
             const page = await display.getPage(number);
             const canvas = document.createElement('canvas');
             try {
                 if (await pageText(page)) { skipped++; continue; }
                 if (!worker) {
-                    els.status.textContent = 'Loading OCR and the selected language data…';
+                    uiText(els.status, 'Loading OCR and the selected language data…');
                     worker = await startOcrWorker(update => {
-                        if (update.status === 'recognizing text') els.status.textContent = 'Page ' + number + ' of ' + display.numPages + ' · Recognizing text ' + Math.round(update.progress * 100) + '%';
+                        if (update.status === 'recognizing text') uiText(els.status, 'Page {page} of {total} · Recognizing text {percent}%', { page: number, total: display.numPages, percent: Math.round(update.progress * 100) });
                     });
                 }
                 const viewport = page.getViewport({ scale: 1 });
@@ -118,7 +117,9 @@ async function makeSearchable(file) {
         }
         const out = added ? new Blob([await pdf.save()], { type: 'application/pdf' }) : source;
         showSingleDownload(out, fileStem(file) + '-ocr.pdf');
-        byId('result-meta').textContent = added + (added === 1 ? ' page recognized' : ' pages recognized') + ' · ' + skipped + ' already had text' + (empty.length ? ' · No text detected on pages ' + empty.join(', ') : '');
+        const summary = byId('result-meta');
+        uiText(summary, added === 1 ? '{count} page recognized · {skipped} already had text' : '{count} pages recognized · {skipped} already had text', { count: added, skipped });
+        if (empty.length) summary.append(messageText(phrase(' · No text detected on pages {pages}', { pages: empty.join(', ') })));
     } finally {
         if (worker) await worker.terminate();
     }

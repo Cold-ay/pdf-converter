@@ -13,6 +13,7 @@ function clearComparison() {
     byId('compare-staging').classList.add('hidden');
     byId('comparison-result').classList.add('hidden');
     byId('reference-file').value = '';
+    updateFileCaption(byId('reference-file'));
     byId('compare-start').disabled = true;
     byId('compare-page').replaceChildren();
     byId('compare-canvas').width = byId('compare-canvas').height = 0;
@@ -21,7 +22,7 @@ function clearComparison() {
 function stageComparison(file, fromWord = false) {
     comparison = { file, fromWord, tasks: new Set(), pages: [] };
     els.dropZone.classList.add('hidden');
-    byId('compare-source').textContent = 'Converted PDF · ' + file.name;
+    uiText(byId('compare-source'), 'Converted PDF · {name}', { name: file.name });
     byId('compare-staging').classList.remove('hidden');
 }
 byId('reference-file').addEventListener('change', () => {
@@ -74,8 +75,8 @@ function textDifference(a, b) {
     if (a === b) return '';
     let index = 0;
     while (index < a.length && index < b.length && a[index] === b[index]) index++;
-    const snippet = value => (index > 22 ? '…' : '') + (value.slice(Math.max(0, index-22), index+65) || '(empty)') + (value.length > index+65 ? '…' : '');
-    return 'Reference text: ' + snippet(a) + '\nConverted text: ' + snippet(b);
+    const snippet = value => (index > 22 ? '…' : '') + value.slice(Math.max(0, index-22), index+65) + (value.length > index+65 ? '…' : '');
+    return phrase('Reference text: {reference}\nConverted text: {converted}', { reference: snippet(a) || phrase('(empty)'), converted: snippet(b) || phrase('(empty)') });
 }
 
 function previewMode() {
@@ -105,8 +106,8 @@ async function selectComparisonPage() {
     const index = Number(byId('compare-page').value);
     const result = state.pages[index];
     previewLayers = null;
-    byId('compare-text').textContent = result.excerpt;
-    byId('compare-details').textContent = result.details;
+    uiText(byId('compare-text'), result.excerpt);
+    uiText(byId('compare-details'), result.details);
     try {
         const pair = await Promise.all([state.referenceDoc, state.convertedDoc].map(doc => pageInfo(doc, index + 1)));
         if (revision !== previewRevision) return;
@@ -116,7 +117,7 @@ async function selectComparisonPage() {
         previewMode();
         pair.forEach(info => info?.page.cleanup());
     } catch (error) {
-        if (revision === previewRevision) showError('Could not display this page. ' + error.message);
+        if (revision === previewRevision) showError(phrase('Could not display this page. {error}', { error: error.message }));
     }
 }
 byId('compare-page').addEventListener('change', selectComparisonPage);
@@ -133,7 +134,7 @@ byId('compare-start').addEventListener('click', () => runConversion(async () => 
     state.convertedDoc = await readDisplayPdf(state.file, state.tasks);
     const count = Math.max(state.referenceDoc.numPages, state.convertedDoc.numPages);
     for (let number = 1; number <= count; number++) {
-        els.status.textContent = 'Comparing page ' + number + ' of ' + count + '…';
+        uiText(els.status, 'Comparing page {page} of {total}…', { page: number, total: count });
         const [a, b] = await Promise.all([state.referenceDoc, state.convertedDoc].map(doc => pageInfo(doc, number)));
         const flags = [];
         let excerpt = '';
@@ -147,19 +148,26 @@ byId('compare-start').addEventListener('click', () => runConversion(async () => 
             if (differingPixels(layers)) flags.push('Appearance');
             layers.forEach(canvas => { canvas.width = canvas.height = 0; });
         }
-        const size = info => info ? info.width.toFixed(1) + ' × ' + info.height.toFixed(1) + ' pt' : 'no page';
-        const details = 'Reference: ' + size(a) + ' · Converted: ' + size(b);
+        const size = info => info ? info.width.toFixed(1) + ' × ' + info.height.toFixed(1) + ' pt' : phrase('no page');
+        const details = phrase('Reference: {reference} · Converted: {converted}', { reference: size(a), converted: size(b) });
         state.pages.push({ changed: !!flags.length, details, excerpt });
-        byId('compare-page').add(new Option('Page ' + number + ' · ' + (flags.join(' / ') || 'Match'), number-1));
+        const option = new Option('', number - 1);
+        option.append(messageText(phrase('Page {page}', { page: number })), ' · ');
+        for (const [i, flag] of (flags.length ? flags : ['Match']).entries()) {
+            if (i) option.append(' / ');
+            option.append(messageText(flag));
+        }
+        byId('compare-page').add(option);
         a?.page.cleanup(); b?.page.cleanup();
     }
     const changed = state.pages.filter(page => page.changed).length;
     if (state.fromWord) showSingleDownload(state.file, state.file.name);
     els.processing.classList.add('hidden');
     els.output.classList.remove('hidden');
-    byId('result-title').textContent = 'Comparison complete';
+    uiText(byId('result-title'), 'Comparison complete');
     byId('result-meta').textContent = reference.name + ' ↔ ' + state.file.name;
-    byId('comparison-summary').textContent = changed + ' of ' + count + ' pages differ at preview resolution. Reference: ' + state.referenceDoc.numPages + ' pages · Converted: ' + state.convertedDoc.numPages + ' pages.';
+    uiText(byId('comparison-summary'), '{changed} of {total} pages differ at preview resolution. Reference: {ref} pages · Converted: {out} pages.',
+        { changed, total: count, ref: state.referenceDoc.numPages, out: state.convertedDoc.numPages });
     byId('comparison-result').classList.remove('hidden');
     byId('compare-view').value = 'overlay';
     byId('compare-opacity').value = 50;

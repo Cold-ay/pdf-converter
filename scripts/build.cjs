@@ -12,7 +12,7 @@ async function copy(source, destination) {
 
 async function build() {
     await fs.mkdir('public', { recursive: true });
-    for (const name of ['styles', 'assets', 'features', 'app.js', 'workspace.js', 'word-export.js', 'google31dfad16bb4cc182.html']) {
+    for (const name of ['styles', 'assets', 'features', 'app.js', 'locales.js', 'i18n.js', 'workspace.js', 'word-export.js', 'google31dfad16bb4cc182.html']) {
         await copy(name, name);
     }
     // The source page also runs directly from GitHub Pages. The compiled site

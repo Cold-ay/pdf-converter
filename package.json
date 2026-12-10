@@ -2,7 +2,7 @@
   "name": "universal-doc-converter",
   "private": true,
   "scripts": {
-    "test": "node tests/regression.cjs && node tests/office.cjs && node tests/workspace.cjs",
+    "test": "node tests/regression.cjs && node tests/office.cjs && node tests/workspace.cjs && node tests/language.cjs",
     "build": "node scripts/build.cjs",
     "css": "tailwindcss -i styles/input.css -o styles/app.css --content index.html,app.js --minify"
   },

@@ -4,13 +4,14 @@ const xmlWriter = new XMLSerializer();
 function clearWorkbook() {
     workbook = null;
     byId('excel-fonts').value = '';
+    updateFileCaption(byId('excel-fonts'));
     byId('excel-staging').classList.add('hidden');
     byId('excel-sheet').replaceChildren();
 }
 
 async function readXml(zip, path) {
     const entry = zip.file(path);
-    if (!entry) throw new Error('This workbook is missing ' + path + '.');
+    if (!entry) throw messageError('This workbook is missing {path}.', { path });
     const xml = new DOMParser().parseFromString(await entry.async('string'), 'application/xml');
     if (xml.getElementsByTagName('parsererror').length) throw new Error('Could not read the workbook XML.');
     return xml;
@@ -46,9 +47,11 @@ async function stageWorkbook(file) {
     if (!printable.length) throw new Error('This workbook has no visible worksheets.');
     workbook = { file, zip, path, book, sheets, printable };
     const select = byId('excel-sheet');
-    select.replaceChildren(new Option('All visible worksheets', 'all'));
+    const all = new Option('', 'all');
+    uiText(all, 'All visible worksheets');
+    select.replaceChildren(all);
     for (const sheet of printable) select.add(new Option(sheet.name, sheet.index));
-    byId('excel-source').textContent = file.name + ' · ' + printable.length + ' visible worksheet' + (printable.length === 1 ? '' : 's');
+    uiText(byId('excel-source'), printable.length === 1 ? '{name} · {count} visible worksheet' : '{name} · {count} visible worksheets', { name: file.name, count: printable.length });
     els.processing.classList.add('hidden');
     byId('excel-staging').classList.remove('hidden');
 }
@@ -100,8 +103,8 @@ byId('excel-start').addEventListener('click', () => runConversion(async () => {
     zip.file(path, xmlWriter.serializeToString(book));
     const bytes = await zip.generateAsync({ type: 'blob' });
     workbook = null;
-    els.status.textContent = 'Loading the spreadsheet engine…';
-    const output = await exportOfficePdf(bytes, 'xlsx', byId('excel-fonts').files, message => { els.status.textContent = message; });
+    uiText(els.status, 'Loading the spreadsheet engine…');
+    const output = await exportOfficePdf(bytes, 'xlsx', byId('excel-fonts').files, message => { uiText(els.status, message); });
     showSingleDownload(output, fileStem(file) + '.pdf');
-    byId('result-meta').textContent = selected.length + ' worksheet' + (selected.length === 1 ? '' : 's') + ' exported';
+    uiText(byId('result-meta'), selected.length === 1 ? '{count} worksheet exported' : '{count} worksheets exported', { count: selected.length });
 }));

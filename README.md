@@ -2,6 +2,8 @@
 
 [Open the workspace](https://pdf-converter-opal.vercel.app/). Choose a tool from the searchable library, drop a file, and download the result. On a phone, open **Choose a tool**. PDF to Image, PDF to Text and Split PDF include a two-page *Coastal Atlas* sample.
 
+Choose **繁中** or **English** in the header on desktop or mobile. The first visit follows the browser's preferred supported language. The site remembers a manual choice on the device. Switching updates the interface in place, including progress messages and results. Files, document text and the OCR language selection are preserved.
+
 The production site processes document contents in the browser and serves its libraries from the same origin. The Office engine, HEIC decoder, and OCR language data load when needed.
 
 | Tool | What it produces |

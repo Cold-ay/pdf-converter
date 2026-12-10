@@ -87,7 +87,7 @@ button:disabled, input:disabled, select:disabled { opacity: .5; cursor: not-allo
 .sample-button svg { width:12px; height:12px; }
 .sample-button:hover,.text-link:hover { text-decoration:underline; }
 .settings-strip { justify-content:space-between; gap:12px 18px; margin-top:17px; }
-.settings-label { display:flex; gap:8px; align-items:center; font-size:13px; font-weight:600; }
+.settings-label { display:flex; flex:none; gap:8px; align-items:center; font-size:13px; font-weight:600; white-space:nowrap; }
 .settings-label svg { width:15px; height:15px; }
 .settings-controls,.comparison-controls { gap:9px 13px; flex-wrap:wrap; min-width:0; }
 .settings-strip .settings-controls { justify-content:flex-end; }
@@ -160,3 +160,21 @@ select { padding:6px 28px 6px 9px; appearance:auto; font-size:13px; }
     .form-actions {justify-content:flex-start;}
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; } }
+
+.masthead-actions { margin-left:auto; }
+.language-switch { display:inline-flex; flex-shrink:0; align-items:stretch; gap:2px; padding:3px; border:1px solid var(--line); border-radius:9px; background:var(--canvas); }
+.language-switch button { min-height:34px; padding:4px 11px; border-radius:6px; font-size:13px; font-weight:600; color:var(--muted); }
+.language-switch button[aria-pressed=true] { background:var(--pine); color:var(--paper); }
+html:lang(zh-Hant) .tool-hero h1 em { font-style:normal; font-size:.88em; }
+@media (max-width:620px) {
+    .masthead-inner { display:grid; grid-template-columns:minmax(0,1fr) auto; row-gap:8px; padding-top:8px; padding-bottom:8px; }
+    .masthead-actions { grid-column:1/-1; grid-row:2; width:100%; justify-content:space-between; }
+    .language-switch { grid-column:2; grid-row:1; }
+    .language-switch button { min-height:38px; }
+    .privacy p { left:0; right:auto; }
+}
+.local-file { display:inline-flex; position:relative; align-items:center; gap:8px; max-width:100%; min-width:0; border:1px solid var(--line); border-radius:6px; padding:4px; color:var(--ink); font-size:12px; font-weight:500; }
+.local-file input[type=file] { position:absolute; inset:0; opacity:0; width:100%; height:100%; max-width:none; cursor:pointer; }
+.local-file:focus-within { outline:3px solid #477d68; outline-offset:2px; }
+.browse-caption { background:#e5edde; padding:4px 8px; border-radius:4px; white-space:nowrap; }
+.file-caption { max-width:18ch; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; padding-right:4px; }
