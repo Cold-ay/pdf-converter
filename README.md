@@ -1,6 +1,12 @@
-# Universal Converter
+# Universal Converter · PDF tools
 
-[Open the workspace](https://pdf-converter-opal.vercel.app/). Choose a tool from the searchable library, drop a file, and download the result. On a phone, open **Choose a tool**. PDF to Image, PDF to Text and Split PDF include a two-page *Coastal Atlas* sample.
+Scan paper documents with your phone, turn scans into searchable PDFs with OCR, or add page numbers and watermarks to an existing PDF. The toolbox also converts Word, Excel and HEIC files, merges and splits PDFs, and compares page layouts. Files are processed on your device.
+
+用手機掃描文件並辨識繁中或英文文字，或替 PDF 加上頁碼和浮水印。桌面及手機都支援繁中／English 切換，檔案在裝置上處理。
+
+[Open on GitHub Pages · 開啟工具箱](https://cold-ay.github.io/pdf-converter/) · [Full workspace on Vercel · 完整版](https://pdf-converter-opal.vercel.app/)
+
+On a phone, tap **Scan document**, then **Take photo** or **Choose photos**. To try the tools with a sample document, open **Split PDF**, **Page numbers** or **Watermark** and select **Try a sample PDF**.
 
 Choose **繁中** or **English** in the header on desktop or mobile. The first visit follows the browser's preferred supported language. The site remembers a manual choice on the device. Switching updates the interface in place, including progress messages and results. Files, document text and the OCR language selection are preserved.
 
