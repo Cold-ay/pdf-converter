@@ -2,28 +2,10 @@ const { chromium, webkit } = require('playwright');
 const { PDFDocument } = require('pdf-lib');
 const fs = require('node:fs');
 const path = require('node:path');
-const http = require('node:http');
+const { withSite } = require('./server.cjs');
 const assert = require('node:assert/strict');
 
-const root = path.resolve(__dirname, '../public');
-const headers = require('../vercel.json').headers;
-function serve(req, res) {
-    const pathname = new URL(req.url, 'http://localhost').pathname;
-    const filename = path.join(root, pathname === '/' ? 'index.html' : pathname);
-    if (!filename.startsWith(root + '/') || !fs.existsSync(filename) || !fs.statSync(filename).isFile()) {
-        res.writeHead(404).end(); return;
-    }
-    res.setHeader('Content-Type', filename.endsWith('.html') ? 'text/html' : filename.endsWith('.css') ? 'text/css' : 'text/javascript');
-    for (const { source, headers: values } of headers) {
-        if (new RegExp('^' + source + '$').test(pathname)) {
-            for (const { key, value } of values) res.setHeader(key, value);
-        }
-    }
-    fs.createReadStream(filename).pipe(res);
-}
-async function test() {
-    const server = http.createServer(serve);
-    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+async function test(url) {
     let browser;
     try {
         browser = process.env.TEST_BROWSER === 'webkit'
@@ -33,8 +15,8 @@ async function test() {
         page.on('pageerror', e => console.error(e.message));
         page.on('requestfailed', req => console.warn(req.url(), req.failure()?.errorText));
         await page.addInitScript(() => { window.showSaveFilePicker = undefined; });
-        await page.goto(process.env.TEST_URL || 'http://127.0.0.1:' + server.address().port);
-        await page.getByRole('button', { name: 'Word to PDF', exact: true }).click();
+        await page.goto(url);
+        await page.locator('#tab-word-to-pdf').click();
         assert.equal(await page.locator('#word-engine').inputValue(), 'writer');
         if (process.env.TEST_FONTS) {
             await page.locator('#word-fonts').setInputFiles(JSON.parse(process.env.TEST_FONTS));
@@ -44,7 +26,8 @@ async function test() {
         }));
         await Promise.race([failure, (async () => {
             await page.locator('#file-input').setInputFiles(path.join(__dirname, 'fixtures/layout.docx'));
-            await page.locator('#single-download-btn').waitFor({ timeout: 200000 });
+            await page.locator('#single-download-btn, #workspace-error').filter({ visible: true }).first().waitFor({ timeout: 200000 });
+            if (await page.locator('#workspace-error').isVisible()) throw Error(await page.locator('#workspace-error').textContent());
             const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#single-download-btn').click()]);
             assert.equal(download.suggestedFilename(), 'layout.pdf');
             const output = path.resolve(__dirname, '../test-results/office.pdf');
@@ -72,8 +55,19 @@ async function test() {
             assert.match(pageText[0], /Word layout comparison/);
             assert.match(pageText[0], /123\.45/);
             assert.match(pageText[3], /Landscape section/);
-            console.log('Downloaded four-page PDF with Word reference page sizes');
+            await page.locator('#compare-word').click();
+            assert.match(await page.locator('#compare-source').textContent(), /layout.pdf/);
+            await page.locator('#reference-file').setInputFiles({ name: 'invalid.pdf', mimeType: 'application/pdf', buffer: Buffer.from('invalid') });
+            await page.locator('#compare-start').click();
+            await page.locator('#workspace-error').waitFor();
+            assert.equal(await page.locator('#compare-staging').isVisible(), true);
+            await page.locator('#reference-file').setInputFiles(path.join(__dirname, 'fixtures/layout-word.pdf'));
+            await page.locator('#compare-start').click();
+            await page.locator('#comparison-result').waitFor();
+            assert.match(await page.locator('#comparison-summary').textContent(), /of 4 pages differ/);
+            assert.equal(await page.locator('#single-download-btn').isVisible(), true);
+            console.log('PASS four-page Word export, reference comparison, invalid-reference retry and preserved download');
         })()]);
-    } finally { await browser?.close(); server.close(); }
+    } finally { await browser?.close(); }
 }
-test().catch(e => { console.error(e); process.exitCode = 1; });
+withSite(test).catch(e => { console.error(e); process.exitCode = 1; });

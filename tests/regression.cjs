@@ -4,14 +4,14 @@ const JSZip = require('jszip');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-(async () => {
+require('./server.cjs').withSite(async url => {
  const browser = await chromium.launch({headless:true, ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {})});
  try {
  const page = await browser.newPage();
  const errors=[];
  page.on('console', msg=>{if(msg.type()==='error') console.error('Browser:',msg.text());});
  page.on('pageerror', e=>errors.push(e.message));
- await page.goto(process.env.TEST_URL || 'file://'+path.resolve(__dirname,'../index.html'));
+ await page.goto(url);
  await page.waitForFunction(()=>typeof processWordToPdf==='function' && typeof docx!=='undefined');
  await page.evaluate(()=>{
    document.getElementById('word-engine').value='preview';
@@ -23,6 +23,7 @@ const path = require('node:path');
  const run = async (fn, arg) => {
    await page.evaluate(fn,arg);
    assert.deepEqual(await page.evaluate(()=>alerts), [], 'Unexpected conversion error');
+   assert.equal(await page.locator('#workspace-error').isVisible(), false, await page.locator('#workspace-error').textContent());
    return PDFDocument.load(Buffer.from(await page.evaluate(()=>resultBytes()),'base64'));
  };
  // A tall PNG must fit fully on A4, while Fit Image must use image dimensions.
@@ -113,7 +114,7 @@ const path = require('node:path');
  await page.evaluate(()=>resetUI());
  assert.equal(await page.evaluate(()=>outputUrls.size),0);
  await page.evaluate(async()=>{await runConversion(()=>processWordToPdf(new File(['invalid'],'broken.docx')));});
- assert.equal(await page.evaluate(()=>alerts.length),1);
+ assert.equal(await page.locator('#workspace-error').isVisible(),true);
  assert.equal(await page.evaluate(()=>document.querySelectorAll('#word-render-stage iframe').length),0);
  await page.evaluate(()=>{alerts=[];});
  const longDocument=(await zip.file('word/document.xml').async('string')).replace('<w:body>', '<w:body>'+ '<w:p><w:r><w:t>Long paragraph requiring pagination</w:t></w:r></w:p>'.repeat(100));
@@ -121,12 +122,12 @@ const path = require('node:path');
  await page.evaluate(async bytes=>{
    await runConversion(()=>processWordToPdf(new File([Uint8Array.from(bytes)],'long.docx')));
  },Array.from(await zip.generateAsync({type:'uint8array'})));
- assert.match(await page.evaluate(()=>alerts.at(-1)),/automatic pagination/);
+ assert.match(await page.locator('#workspace-error').textContent(),/automatic pagination/);
  assert.equal(await page.evaluate(()=>document.querySelectorAll('#word-render-stage iframe').length),0);
  await page.evaluate(()=>{alerts=[];});
  console.log('PASS lossless merge, TIFF export, URL cleanup, invalid DOCX recovery and pagination limit');
  await page.evaluate(()=>{
-   switchMode('merge-pdf');addMergeFiles([new File(['x'],'<img src=x onerror=alert(1)>.PDF')]);
+   switchMode('merge-pdf');addQueueFiles([new File(['x'],'<img src=x onerror=alert(1)>.PDF')]);
  });
  assert.equal(await page.locator('#merge-file-list img').count(),0);
  assert.match(await page.locator('#merge-file-list').textContent(),/<img/);
@@ -138,4 +139,4 @@ const path = require('node:path');
  assert.deepEqual(errors,[]);
  console.log('PASS literal filenames and mode-change guard');
  } finally {await browser.close();}
-})().catch(error=>{console.error(error);process.exitCode=1;});
+}).catch(error=>{console.error(error);process.exitCode=1;});

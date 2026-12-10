@@ -1,5 +1,5 @@
 // LibreOffice's worker runs in its own realm, with a fresh filesystem for each document.
-async function exportWithWriter(file, fontFiles, report) {
+async function exportOfficePdf(file, inputExt, fontFiles, report) {
     const base = new URL('office/2.7.2/', document.baseURI);
     const asset = name => new URL(name, base).href;
     const inputData = new Uint8Array(await file.arrayBuffer());
@@ -20,7 +20,7 @@ async function exportWithWriter(file, fontFiles, report) {
                 timer = setTimeout(() => fail(message), 180000);
             }
             startTimer('The office engine took too long to load. Check your connection and try again.');
-            worker.onerror = () => fail('The office engine stopped. Try again or use Word’s PDF export.');
+            worker.onerror = () => fail('The office engine stopped. Try again or use the original application’s PDF export.');
             worker.onmessageerror = () => fail('Could not read the response from the office engine.');
             worker.onmessage = ({ data }) => {
                 switch (data.type) {
@@ -33,8 +33,8 @@ async function exportWithWriter(file, fontFiles, report) {
                         break;
                     case 'ready':
                         report('Laying out the document and exporting the PDF…');
-                        startTimer('Conversion timed out. Try Word’s PDF export for this document.');
-                        worker.postMessage({ type: 'convert', id: 2, inputExt: 'docx', inputData, outputFormat: 'pdf' }, [inputData.buffer]);
+                        startTimer('Conversion timed out. Try exporting from the original application.');
+                        worker.postMessage({ type: 'convert', id: 2, inputExt, inputData, outputFormat: 'pdf' }, [inputData.buffer]);
                         break;
                     case 'result':
                         clearTimeout(timer);
@@ -42,9 +42,9 @@ async function exportWithWriter(file, fontFiles, report) {
                         break;
                     case 'error':
                         if (/out of bounds memory access|memory access out of bounds/i.test(data.error)) {
-                            fail('The office engine hit a memory error while opening this document. Try desktop Chrome, or open the original in Microsoft Word and save it as a PDF.');
+                            fail('The office engine hit a memory error while opening this document. Try desktop Chrome, or save the original as PDF in its Office application.');
                         } else {
-                            fail(data.error || 'Word document conversion failed.');
+                            fail(data.error || 'Office document conversion failed.');
                         }
                         break;
                 }

@@ -1,55 +1,51 @@
-# Universal Doc Converter
+# Universal Converter
 
-A static browser application for converting documents locally. Document contents are not uploaded. Internet access is needed to load the CDN libraries.
+[Open the workspace](https://pdf-converter-opal.vercel.app/). Choose a tool from the searchable library, drop a file, and download the result. On a phone, open **Choose a tool**. PDF to Image, PDF to Text and Split PDF include a two-page *Coastal Atlas* sample.
 
-Open the [hosted app](https://pdf-converter-opal.vercel.app/) in a modern browser, select a mode, upload files, and download the result.
+The production site processes document contents in the browser and serves its libraries from the same origin. The Office engine, HEIC decoder, and OCR language data load when needed.
 
-| Mode | Behavior |
-|------|----------|
-| PDF to Image | Render every page as PNG, JPEG, or TIFF; prompt for a password if required. |
-| Image to PDF | Accept PNG, JPEG, and WebP. A4 fits the whole image without cropping; Fit Image creates pages matching the image aspect ratio at 96 DPI. |
-| Word to PDF | Export locally using LibreOffice Writer with automatic pagination and searchable text. Quick preview produces an image PDF. |
-| Merge PDFs | Copy pages with pdf-lib in selection order without rasterizing. Unlock encrypted inputs first. |
-| Unlock PDF | Decode using PDF.js and rebuild unprotected image-based pages. A password is requested when required. |
-| Encrypt PDF | Rebuild image-based pages using jsPDF's legacy password protection. |
+| Tool | What it produces |
+| --- | --- |
+| [PDF to Image](https://pdf-converter-opal.vercel.app/#pdf-to-img) | A PNG, JPEG or TIFF for each page, at the selected resolution. |
+| [Image to PDF](https://pdf-converter-opal.vercel.app/#img-to-pdf) | One PDF from PNG, JPEG or WebP images. Choose A4 or match each image's dimensions. |
+| [Word to PDF](https://pdf-converter-opal.vercel.app/#word-to-pdf) | A searchable PDF from DOCX using LibreOffice Writer, or an image PDF using Quick preview. |
+| [Excel to PDF](https://pdf-converter-opal.vercel.app/#excel-to-pdf) | Export one or all visible XLSX worksheets using LibreOffice Calc. Keep the saved print settings or choose orientation and one-page-wide scaling. Unselected sheets stay available to formulas. |
+| [HEIC converter](https://pdf-converter-opal.vercel.app/#heic) | A JPEG from one HEIC/HEIF photo, a ZIP of JPEGs from several, or one PDF. The file list supports reordering. |
+| [Split PDF](https://pdf-converter-opal.vercel.app/#split-pdf) | Extract original pages into one PDF. For example, `4, 1–2` exports page four first, followed by pages one and two. |
+| [Merge PDFs](https://pdf-converter-opal.vercel.app/#merge-pdf) | Combine unencrypted PDFs in list order, preserving original page sizes and text. |
+| [Compare layouts](https://pdf-converter-opal.vercel.app/#compare-pdf) | Choose a converted PDF and a reference. Inspect page count, dimensions, reading-order text and rendered differences, then view individual pages, highlighted changes or an adjustable overlay. |
+| [PDF to Text](https://pdf-converter-opal.vercel.app/#pdf-to-text) | Copy or download UTF-8 text with page boundaries. Pages without selectable text are listed for OCR. |
+| [Searchable PDF](https://pdf-converter-opal.vercel.app/#ocr) | Add an invisible text layer to scans using printed English or Traditional Chinese and English. Accepts PDF, PNG, JPEG and WebP. PDF pages with existing text pass through. |
+| [Unlock PDF](https://pdf-converter-opal.vercel.app/#unlock-pdf) | An unprotected, image-based copy after opening the PDF with its password where required. |
+| [Encrypt PDF](https://pdf-converter-opal.vercel.app/#encrypt-pdf) | A password-protected, image-based copy using jsPDF's legacy 40-bit encryption. |
 
-## Word layout
+## Checking an Office export
 
-Office layout loads a pinned LibreOffice WebAssembly worker on the first conversion (about 77 MB compressed). The document and any extra font files stay in the browser. Select the original TTF, OTF or TTC fonts, including bold and italic variants where relevant, if the document uses fonts outside the bundled set. Font availability, Word-specific fields, and differences between the two layout engines can affect output. For a required exact match, use Word’s PDF export with the original fonts.
+For the closest Word rendering, select **Office layout** and add original TTF, TTC or OTF fonts where needed, including bold and italic files. Both Office tools use a local WebAssembly engine (about 77 MB compressed on first conversion). For an exact Microsoft Word rendering, save the PDF in Word using the original fonts.
 
-The Vercel site serves the isolation headers the worker needs. The Word tab on the project's GitHub Pages site opens the Vercel converter before file selection. Opening the HTML directly supports Quick preview and provides a link to the hosted office converter.
+After conversion, select **Compare with Word export** and choose a reference PDF saved by Word. The converted file remains downloadable after comparison. Each pair of pages renders at a shared physical scale, up to 1.5 pixels per PDF point and 1,400 pixels on the longest edge. The tool reports visual and text differences separately. Metadata, links and form behavior require separate checks.
 
-Desktop Chrome passed the four-page reference test. Playwright WebKit 26 hit a memory error while opening the same DOCX. If that happens, retry in desktop Chrome or save as PDF in Microsoft Word.
+Desktop Chrome passed the Office reference tests. An older WebKit 26 test browser hit a memory error opening the reference DOCX. If that happens, retry in desktop Chrome or export from the original Office application. Vercel serves the isolation headers required for the Office worker. The GitHub Pages Office tools link to the Vercel version before file selection.
 
 ## PDF protection
 
-Unlocking always decodes pages through PDF.js. `pdf-lib`'s `ignoreEncryption` option does **not** decrypt content and must not be used to claim a lossless unlock.
+Unlocking decodes encrypted content with PDF.js. Both protection tools rasterize pages at 2× resolution, retain each page's physical dimensions, and flatten text, links, annotations and forms. The legacy 40-bit encryption is unsuitable for sensitive documents. Passwords support 4–32 printable ASCII characters, including spaces. Each encrypted PDF gets a separate random owner password.
 
-Encrypt/unlock preserve the original physical page dimensions, including mixed portrait/landscape documents. Both rasterize pages at 2x resolution; text, links, annotations, and form behavior are not preserved as interactive objects.
+## Build and verify
 
-The bundled jsPDF encryption uses **legacy 40-bit RC4**, unsuitable for protecting sensitive documents. Password entry supports 4–32 printable ASCII characters and preserves spaces. An independent random owner password is generated. Strong modern encryption requires a different PDF engine.
-
-## Regression tests
-
-Requires Node.js and network access for the application's CDN scripts:
-
-```sh
+~~~sh
 npm ci
 npx playwright install chromium
 npm run build
 npm test
-```
+~~~
 
-Alternatively set `CHROME_PATH` to an installed Chrome executable. Tests generate fixtures locally and exercise the real browser libraries, not mocked converters. They cover tall-image cropping, image-sized output, password round trips, owner-only encryption, mixed page dimensions, DOCX styles/tables/page breaks, merge, TIFF export, malformed DOCX cleanup, literal filenames, and busy-state guarding. A Word-page preview is saved under `test-results/`.
+Alternatively, point `CHROME_PATH` at an installed Chrome executable. The tests serve the compiled site locally with its isolation and compression headers. Set `TEST_URL` to run the same suite against a deployment. Run `npm run css` after changing Tailwind utility classes.
 
-## Libraries
+The suite exercises real downloads, ordered page extraction, HEIC batches, text extraction, bilingual OCR, worksheet selection and print layout, mobile navigation, password handling, and Word export followed by a reference comparison. The four-page reference in `tests/fixtures/layout-word.pdf` was exported from Microsoft Word for Mac. For a separate 144-DPI comparison, install pdfplumber, pypdfium2, and Pillow, then run the following command.
 
-PDF.js, UTIF.js, jsPDF, pdf-lib, JSZip, docx-preview, html2canvas, and Lucide are loaded from CDNs. Conversion libraries are version-pinned in the HTML. The build packages the pinned [LibreOffice converter](https://github.com/matbeedotcom/libreoffice-document-converter) and its bundled fonts as static assets. Tailwind CSS is precompiled in `styles/app.css`. Run `npm run css` when changing utility classes.
-
-The office regression uploads `tests/fixtures/layout.docx` and downloads the resulting PDF. The fixture includes 64 flowing paragraphs, a table, an image, repeating headers/footers and a landscape section. `tests/fixtures/layout-word.pdf` is its Microsoft Word for Mac PDF export. To compare another pair, install `pdfplumber`, `pypdfium2`, and Pillow, then run:
-
-```sh
+~~~sh
 python3 tests/compare-layout.py tests/fixtures/layout-word.pdf test-results/office.pdf
-```
+~~~
 
-This reports exact page text and rendered pixel equality at 144 DPI, plus position differences for words when the text sequence matches. PDF metadata and interactive features are outside this comparison.
+The build uses [LibreOffice WASM](https://github.com/matbeedotcom/libreoffice-document-converter), [heic-to](https://github.com/hoppergee/heic-to), [Tesseract.js](https://github.com/naptha/tesseract.js), PDF.js, pdf-lib, jsPDF, docx-preview, JSZip, UTIF, html2canvas and Lucide. Dependency versions are locked. Distributed browser-library notices are included in the built vendor directory.
