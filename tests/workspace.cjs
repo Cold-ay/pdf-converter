@@ -1,4 +1,5 @@
-const { chromium, webkit, devices } = require('playwright');
+const {launchChromium, observePrivacy} = require('./browser.cjs');
+const { webkit, devices } = require('playwright');
 const { PDFDocument } = require('pdf-lib');
 const JSZip = require('jszip');
 const path = require('node:path');
@@ -10,9 +11,10 @@ const artifacts = path.join(__dirname, '../test-results');
 
 async function test(url) {
     const mobileWebKit = process.env.TEST_BROWSER === 'webkit';
-    const browser = mobileWebKit ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME_PATH });
+    const browser = mobileWebKit ? await webkit.launch() : await launchChromium();
     try {
         const page = await browser.newPage(mobileWebKit ? devices['iPhone 13'] : { viewport: { width: 1360, height: 900 } });
+        observePrivacy(page);
         page.setDefaultTimeout(15000);
         const errors = [];
         page.on('pageerror', e => { errors.push(e.message); console.error(e.message); });
@@ -57,6 +59,7 @@ async function test(url) {
             await page.locator('#tool-query').fill('');
             await page.locator('#sample-button').click();
             await ready('#gallery-grid img');
+            await page.locator('#workspace-main[aria-busy=true]').waitFor({state:'hidden'});
             assert.equal(await page.locator('#gallery-grid img').count(), 2);
             await tool('split-pdf');
             await pick(fixture('layout-word.pdf'));

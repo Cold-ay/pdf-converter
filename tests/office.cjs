@@ -1,4 +1,5 @@
-const { chromium, webkit } = require('playwright');
+const {launchChromium, observePrivacy} = require('./browser.cjs');
+const { webkit } = require('playwright');
 const { PDFDocument } = require('pdf-lib');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,8 +11,9 @@ async function test(url) {
     try {
         browser = process.env.TEST_BROWSER === 'webkit'
             ? await webkit.launch()
-            : await chromium.launch({ executablePath: process.env.CHROME_PATH });
+            : await launchChromium();
         const page = await browser.newPage();
+        observePrivacy(page);
         page.on('pageerror', e => console.error(e.message));
         page.on('requestfailed', req => console.warn(req.url(), req.failure()?.errorText));
         await page.addInitScript(() => { window.showSaveFilePicker = undefined; });

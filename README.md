@@ -10,7 +10,22 @@ On a phone, tap **Scan document**, then **Take photo** or **Choose photos**. To 
 
 Choose **繁中** or **English** in the header on desktop or mobile. The first visit follows the browser's preferred supported language. The site remembers a manual choice on the device. Switching updates the interface in place, including progress messages and results. Files, document text and the OCR language selection are preserved.
 
-The production site processes document contents in the browser and serves its libraries from the same origin. The Office engine, HEIC decoder, and OCR language data load when needed.
+## Run on your device
+
+With a current Node.js LTS installation, prepare the app once while online:
+
+~~~sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+~~~
+
+You can now disconnect Wi-Fi, Ethernet and any other external network. Run `npm start` and open **http://127.0.0.1:4173/** in the same device's browser. Word, Excel, OCR, HEIC and the other tools load from the built files on that device. Stop the server with Ctrl+C. If that port is busy, set `PORT` to a free local port. After setup, starting and using the app requires only Node and the built files.
+
+The local server listens only on IPv4 loopback. It serves static files with GET and HEAD. It has no upload endpoint or request log. Documents, filenames and passwords are handled by the browser. FileBench stores the language preference locally. OCR can cache its language models. Downloads and text you explicitly copy can persist on your device or sync through your OS settings.
+
+The hosted sites fetch application files from their own origins. Their hosts can see ordinary connection details such as IP addresses, timing and which assets are fetched. GitHub Pages opens the Vercel workspace for Office conversion before you select a document. For sensitive files, use the local address while disconnected and a browser profile without extensions. Browser cloud features, download sync and software on your device operate outside FileBench.
+
+本機模式：首次連線安裝依賴並建置後，可中斷外部網絡，執行 `npm start`，在同一部裝置開啟 **http://127.0.0.1:4173/**。Word、Excel、HEIC 及 OCR 所需的檔案都已包含在本機建置中。
 
 | Tool | What it produces |
 | --- | --- |
@@ -58,5 +73,9 @@ The suite exercises real downloads, ordered page extraction, HEIC batches, text 
 ~~~sh
 python3 tests/compare-layout.py tests/fixtures/layout-word.pdf test-results/office.pdf
 ~~~
+
+Run `npm run test:privacy` after building to exercise the conversion suites against the loopback server behind a denying HTTP(S) proxy. The test checks browser requests and local static reads. Browser background attempts are reported separately. Run `npm audit` to check the current lockfile for known advisories.
+
+GitHub Pages publishes directly from this branch. After upgrading a browser dependency, run `npm run vendor:pages` and commit the refreshed `vendor/` directory alongside the lockfile. The Vercel and offline builds copy their own assets from the locked packages.
 
 The build uses [LibreOffice WASM](https://github.com/matbeedotcom/libreoffice-document-converter), [heic-to](https://github.com/hoppergee/heic-to), [Tesseract.js](https://github.com/naptha/tesseract.js), PDF.js, pdf-lib, jsPDF, docx-preview, JSZip, UTIF, html2canvas and Lucide. Dependency versions are locked. Distributed browser-library notices are included in the built vendor directory.

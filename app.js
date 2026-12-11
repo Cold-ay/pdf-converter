@@ -1,6 +1,6 @@
 // --- Init ---
 const pdfDistribution = new URL('../', document.getElementById('pdfjs-script').src);
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('build/pdf.worker.min.js', pdfDistribution).href;
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('build/pdf.worker.min.mjs', pdfDistribution).href;
 lucide.createIcons();
 const { jsPDF } = window.jspdf;
 
@@ -71,6 +71,7 @@ function promptForPassword(showError = false) {
         lucide.createIcons();
 
         function cleanup() {
+            els.passwordInput.value = '';
             els.passwordModal.classList.add('hidden');
             els.passwordInput.classList.remove('ring-2', 'ring-red-400', 'border-red-400');
             els.passwordSubmit.removeEventListener('click', onSubmit);
@@ -268,6 +269,7 @@ els.encryptStartBtn.addEventListener('click', () => {
     els.encryptStaging.classList.add('hidden');
     els.processing.classList.remove('hidden');
     uiText(els.status, "Initializing...");
+    els.encryptPw.value = els.encryptPwConfirm.value = '';
     runConversion(() => processEncryptPdf(encryptFile, pw));
 });
 
@@ -309,6 +311,7 @@ function showError(message) {
 }
 
 function resetUI() {
+    els.passwordInput.value = els.encryptPw.value = els.encryptPwConfirm.value = '';
     outputUrls.forEach(url => URL.revokeObjectURL(url));
     outputUrls.clear();
     els.singleDownBtn.onclick = null;
@@ -364,7 +367,6 @@ async function runConversion(action, recover = resetUI) {
     } catch (err) {
         recover();
         if (err.name !== 'AbortError') {
-            console.error(err);
             showError(err.uiMessage || err.message || (typeof err === 'string' && err) || 'Conversion failed. Try another file.');
         }
     } finally {
@@ -512,7 +514,6 @@ async function processPdfToImg(file) {
                 );
             } catch (error) {
                 if (error.name === 'AbortError') return;
-                console.error(error);
                 alert(translate("Unable to save the file. Please try again."));
             } finally {
                 downloadBtn.disabled = false;
@@ -895,7 +896,6 @@ function showSingleDownload(blob, filename) {
             await saveBlobWithPicker(blob, filename);
         } catch (error) {
             if (error.name === 'AbortError') return;
-            console.error(error);
             alert(translate("Unable to save the file. Please try again."));
         } finally {
             els.singleDownBtn.disabled = false;

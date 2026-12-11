@@ -86,7 +86,7 @@ const traditionalChinese = {
     "Skip to workspace": "跳至工作區",
     "FileBench home": "FileBench 首頁",
     "Local processing": "本機處理",
-    "Document contents stay in this browser. Some tools download a conversion engine or language data on first use.": "檔案內容只會在此瀏覽器內處理。部分工具首次使用時會下載轉檔引擎或語言資料。",
+    "Files are processed in this browser. Tools load engines and language data from this site. For offline use, start the local edition on your device.": "檔案在此瀏覽器內處理。工具從本站載入引擎及語言資料。如需離線使用，請在裝置上啟動本機版本。",
     "View source on GitHub": "在 GitHub 查看原始碼",
     "Tool library": "工具庫",
     "Choose a tool": "選擇工具",

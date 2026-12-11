@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-src 'self' about:; form-action 'none'; base-uri 'none'; object-src 'none'">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#173f39">
     <title>FileBench – File Converter, PDF Tools &amp; OCR</title>
@@ -16,14 +18,14 @@
     <link rel="stylesheet" href="./styles/workspace.css">
     <script defer src="./locales.js"></script>
     <script defer src="./i18n.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-    <script defer id="pdfjs-script" src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.7/dist/docx-preview.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script defer src="./vendor/lucide/dist/umd/lucide.min.js"></script>
+    <script type="module" id="pdfjs-script" src="./vendor/pdfjs-dist/4.10.38/build/pdf.min.mjs"></script>
+    <script defer src="./vendor/utif/UTIF.js"></script>
+    <script defer src="./vendor/jspdf/dist/jspdf.umd.min.js"></script>
+    <script defer src="./vendor/jszip/dist/jszip.min.js"></script>
+    <script defer src="./vendor/docx-preview/dist/docx-preview.min.js"></script>
+    <script defer src="./vendor/html2canvas/dist/html2canvas.min.js"></script>
+    <script defer src="./vendor/pdf-lib/dist/pdf-lib.min.js"></script>
     <script defer src="./word-export.js"></script>
     <script defer src="./workspace.js"></script>
     <script defer src="./features/documents.js"></script>
@@ -34,13 +36,13 @@
     <script defer src="./features/marks.js"></script>
     <script defer src="./app.js"></script>
 </head>
-<body>
+<body spellcheck="false">
     <a class="skip-link" href="#workspace-main">Skip to workspace</a>
     <header class="masthead">
         <div class="masthead-inner">
             <a class="wordmark" href="#pdf-to-img" aria-label="FileBench home"><img class="brand-mark" src="./assets/filebench.png" width="34" height="34" alt=""><span>FileBench</span></a>
             <div class="masthead-actions">
-                <details class="privacy"><summary><span class="local-dot"></span> Local processing</summary><p>Document contents stay in this browser. Some tools download a conversion engine or language data on first use.</p></details>
+                <details class="privacy"><summary><span class="local-dot"></span> Local processing</summary><p>Files are processed in this browser. Tools load engines and language data from this site. For offline use, start the local edition on your device.</p></details>
                 <a class="source-link" href="https://github.com/Cold-ay/FileBench" target="_blank" rel="noopener" aria-label="View source on GitHub"><i data-lucide="github"></i><span>GitHub</span><i data-lucide="arrow-up-right"></i></a>
             </div>
             <div class="language-switch" role="group" aria-label="Language / 語言">
@@ -275,7 +277,7 @@
                         <p class="text-xs text-slate-400" id="result-meta">Success</p>
                     </div>
                 </div>
-                <button onclick="resetUI()" class="px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium transition-colors">
+                <button type="button" data-reset class="px-3 py-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-medium transition-colors">
                     Start Over
                 </button>
             </div>

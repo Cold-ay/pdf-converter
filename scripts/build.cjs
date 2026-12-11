@@ -15,23 +15,21 @@ async function build() {
     for (const name of ['styles', 'assets', 'features', 'app.js', 'locales.js', 'i18n.js', 'workspace.js', 'word-export.js', 'google31dfad16bb4cc182.html']) {
         await copy(name, name);
     }
-    // The source page also runs directly from GitHub Pages. The compiled site
-    // serves the same locked libraries, fonts and codecs from its own origin.
-    let html = (await fs.readFile('index.html', 'utf8')).replace('<html lang="en">', '<html lang="en" data-bundled>');
-    const scripts = [...html.matchAll(/https:\/\/cdn\.jsdelivr\.net\/npm\/([\w.-]+)@([\d.]+)\/([\w./-]+\.js)/g)];
-    for (const [url, pkg, version, file] of scripts) {
-        const installed = require(path.resolve('node_modules', pkg, 'package.json')).version;
-        if (version !== installed) throw new Error('Mismatched browser dependency: ' + pkg);
-        let directory = path.join('vendor', pkg);
+    const html = await fs.readFile('index.html', 'utf8');
+    const scripts = [...html.matchAll(/src="\.\/vendor\/([\w.-]+)\/([^"]+)"/g)];
+    // A rebuild must not publish obsolete versions of document parsers.
+    await fs.rm(path.join('public', 'vendor'), { recursive: true, force: true });
+    for (const [, pkg, asset] of scripts) {
+        let file = asset;
         if (pkg === 'pdfjs-dist') {
-            directory = path.join(directory, version);
-            for (const asset of ['build/pdf.worker.min.js', 'cmaps', 'standard_fonts']) {
-                await copy(path.join('node_modules', pkg, asset), path.join(directory, asset));
+            const [version, ...parts] = asset.split('/');
+            if (version !== require('pdfjs-dist/package.json').version) throw new Error('PDF.js version mismatch');
+            file = parts.join('/');
+            for (const extra of ['build/pdf.worker.min.mjs', 'cmaps', 'standard_fonts']) {
+                await copy(path.join('node_modules', pkg, extra), path.join('vendor', pkg, version, extra));
             }
         }
-        const destination = path.join(directory, file);
-        await copy(path.join('node_modules', pkg, file), destination);
-        html = html.replace(url, './' + destination);
+        await copy(path.join('node_modules', pkg, file), path.join('vendor', pkg, asset));
     }
     for (const pkg of [...scripts.map(match => match[1]), 'heic-to', 'tesseract.js']) {
         const directory = path.join('node_modules', pkg);
@@ -39,8 +37,8 @@ async function build() {
             await copy(path.join(directory, file), path.join('vendor/licenses', pkg, file));
         }
     }
-    await fs.writeFile('public/index.html', html);
-    await copy('node_modules/heic-to/dist/iife/heic-to.js', 'vendor/heic/heic-to.js');
+    await copy('index.html', 'index.html');
+    await copy('node_modules/heic-to/dist/csp/heic-to.min.js', 'vendor/heic/heic-to.mjs');
     for (const file of ['tesseract.min.js', 'worker.min.js', 'tesseract.min.js.LICENSE.txt', 'worker.min.js.LICENSE.txt']) {
         await copy('node_modules/tesseract.js/dist/' + file, 'vendor/ocr/' + file);
     }
@@ -50,6 +48,11 @@ async function build() {
     for (const lang of ['chi_tra', 'eng']) {
         const name = lang + '.traineddata.gz';
         await copy('node_modules/@tesseract.js-data/' + lang + '/4.0.0_best_int/' + name, 'vendor/ocr/lang/' + name);
+    }
+    // The branch-based GitHub Pages site serves these exact files at ./vendor/.
+    if (process.argv.includes('--sync-pages-vendor')) {
+        await fs.rm('vendor', {recursive:true, force:true});
+        await fs.cp('public/vendor', 'vendor', {recursive:true});
     }
     const pkg = path.dirname(require.resolve('@matbee/libreoffice-converter/package.json'));
     const version = require(path.join(pkg, 'package.json')).version;

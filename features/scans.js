@@ -1,16 +1,18 @@
-function engineAsset(bundledPath, cdnPath) {
-    return document.documentElement.hasAttribute('data-bundled')
-        ? new URL('vendor/' + bundledPath, document.baseURI).href
-        : 'https://cdn.jsdelivr.net/npm/' + cdnPath;
+function engineAsset(path) {
+    return new URL('vendor/' + path, document.baseURI).href;
+}
+
+async function decodeHeic(options) {
+    const { heicTo } = await import(engineAsset('heic/heic-to.mjs'));
+    return heicTo(options);
 }
 
 async function convertHeic(files) {
-    await loadToolScript(engineAsset('heic/heic-to.js', 'heic-to@1.6.7/dist/iife/heic-to.js'));
     const pdf = byId('heic-format').value === 'pdf' ? await PDFLib.PDFDocument.create() : null;
     const zip = !pdf && files.length > 1 ? new JSZip() : null;
     for (const [index, file] of files.entries()) {
         uiText(els.status, 'Converting photo {index} of {total}…', { index: index + 1, total: files.length });
-        const jpg = await HeicTo({ blob: file, type: 'image/jpeg', quality: .92 });
+        const jpg = await decodeHeic({ blob: file, type: 'image/jpeg', quality: .92 });
         if (pdf) {
             const image = await pdf.embedJpg(await jpg.arrayBuffer());
             const width = image.width * .75, height = image.height * .75;
@@ -28,16 +30,16 @@ async function convertHeic(files) {
 }
 
 async function startOcrWorker(progress) {
-    await loadToolScript(engineAsset('ocr/tesseract.min.js', 'tesseract.js@6.0.1/dist/tesseract.min.js'));
-    const local = document.documentElement.hasAttribute('data-bundled');
+    await loadToolScript(engineAsset('ocr/tesseract.min.js'));
     const options = {
-        workerPath: engineAsset('ocr/worker.min.js', 'tesseract.js@6.0.1/dist/worker.min.js'),
-        corePath: engineAsset('ocr/core', 'tesseract.js-core@6.1.2'),
-        workerBlobURL: !local,
+        workerPath: engineAsset('ocr/worker.min.js'),
+        corePath: engineAsset('ocr/core'),
+        workerBlobURL: false,
+        langPath: engineAsset('ocr/lang'),
         logger: progress,
-        errorHandler: error => console.error('OCR', error)
+        // Tesseract also rejects the active job. Its caller shows the error in the UI.
+        errorHandler: () => {}
     };
-    if (local) options.langPath = new URL('vendor/ocr/lang', document.baseURI).href;
     return Tesseract.createWorker(byId('ocr-language').value, 1, options);
 }
 

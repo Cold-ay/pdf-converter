@@ -39,9 +39,8 @@ async function prepareScanPhoto(file) {
         try { img = await decodedPhoto(url); }
         catch (error) {
             if (!/\.hei[cf]$/i.test(file.name) && !/image\/hei[cf]/i.test(file.type)) throw error;
-            await loadToolScript(engineAsset('heic/heic-to.js', 'heic-to@1.6.7/dist/iife/heic-to.js'));
             URL.revokeObjectURL(url);
-            url = URL.createObjectURL(await HeicTo({blob: file, type: 'image/jpeg', quality: .95}));
+            url = URL.createObjectURL(await decodeHeic({blob: file, type: 'image/jpeg', quality: .95}));
             img = await decodedPhoto(url);
         }
         const scale = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));

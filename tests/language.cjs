@@ -1,4 +1,5 @@
-const { chromium, webkit, devices } = require('playwright');
+const {launchChromium, observePrivacy} = require('./browser.cjs');
+const { webkit, devices } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -8,7 +9,7 @@ const { withSite } = require('./server.cjs');
 const fixture = name => path.join(__dirname, 'fixtures', name);
 async function test(url) {
     const useWebKit = process.env.TEST_BROWSER === 'webkit';
-    const browser = useWebKit ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROME_PATH });
+    const browser = useWebKit ? await webkit.launch() : await launchChromium();
     try {
         for (const mobile of [false, true]) {
             const context = await browser.newContext({
@@ -17,6 +18,7 @@ async function test(url) {
             });
             try {
                 const page = await context.newPage();
+                observePrivacy(page);
                 const errors = [];
                 page.on('pageerror', e => errors.push(e.message));
                 await page.addInitScript(() => { window.showSaveFilePicker = undefined; });

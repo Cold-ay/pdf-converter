@@ -1,8 +1,9 @@
+const {launchChromium, observePrivacy} = require('./browser.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { PDFDocument, degrees } = require('pdf-lib');
-const { chromium, webkit, devices } = require('playwright');
+const { webkit, devices } = require('playwright');
 const { withSite } = require('./server.cjs');
 
 async function sampleDocument() {
@@ -18,11 +19,12 @@ async function sampleDocument() {
 
 async function test(url) {
     const phone = process.env.TEST_BROWSER === 'webkit';
-    const browser = phone ? await webkit.launch() : await chromium.launch({executablePath: process.env.CHROME_PATH});
+    const browser = phone ? await webkit.launch() : await launchChromium();
     const output = path.resolve(__dirname, '../test-results');
     await fs.mkdir(output, {recursive: true});
     try {
         const page = await browser.newPage(phone ? {...devices['iPhone 13'], locale: 'zh-HK'} : {viewport: {width: 1280, height: 900}, locale: 'en-US'});
+        observePrivacy(page);
         const errors = [];
         page.on('pageerror', err => errors.push(err.message));
         await page.addInitScript(() => { window.showSaveFilePicker = undefined; });

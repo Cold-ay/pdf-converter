@@ -1,13 +1,14 @@
-const { chromium } = require('playwright');
+const {launchChromium, observePrivacy} = require('./browser.cjs');
 const { PDFDocument } = require('pdf-lib');
 const JSZip = require('jszip');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
 require('./server.cjs').withSite(async url => {
- const browser = await chromium.launch({headless:true, ...(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {})});
+ const browser = await launchChromium();
  try {
  const page = await browser.newPage();
+ observePrivacy(page);
  const errors=[];
  page.on('console', msg=>{if(msg.type()==='error') console.error('Browser:',msg.text());});
  page.on('pageerror', e=>errors.push(e.message));

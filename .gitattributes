@@ -1,1 +1,2 @@
 *.pdf binary
+vendor/** -text -diff -whitespace linguist-vendored
