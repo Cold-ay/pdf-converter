@@ -4,7 +4,7 @@ FileBench converts documents and images on your device. Turn Word and Excel file
 
 FileBench 可將 Word、Excel 轉為 PDF，將 HEIC 相片轉為 JPEG，也能掃描文件、辨識繁中或英文文字，以及替 PDF 加上頁碼和浮水印。桌面及手機都支援繁中／English 切換，檔案在裝置上處理。
 
-[Open on GitHub Pages · 開啟工具箱](https://cold-ay.github.io/FileBench/) · [Full workspace on Vercel · 完整版](https://pdf-converter-opal.vercel.app/)
+[Open on GitHub Pages · 開啟工具箱](https://cold-ay.github.io/FileBench/) · [Full workspace on Vercel · 完整版](https://filebench-tools.vercel.app/)
 
 On a phone, tap **Scan document**, then **Take photo** or **Choose photos**. To try the tools with a sample document, open **Split PDF**, **Page numbers** or **Watermark** and select **Try a sample PDF**.
 
@@ -19,8 +19,8 @@ The production site processes document contents in the browser and serves its li
 | [Watermark](https://cold-ay.github.io/FileBench/#watermark) | Apply a text watermark (including Traditional Chinese) or a PNG/JPEG logo. Choose the page range, position, size, angle and opacity. The original page content stays selectable where it was selectable in the source. |
 | [PDF to Image](https://cold-ay.github.io/FileBench/#pdf-to-img) | A PNG, JPEG or TIFF for each page, at the selected resolution. |
 | [Image to PDF](https://cold-ay.github.io/FileBench/#img-to-pdf) | One PDF from PNG, JPEG or WebP images. Choose A4 or match each image's dimensions. |
-| [Word to PDF](https://pdf-converter-opal.vercel.app/#word-to-pdf) | A searchable PDF from DOCX using LibreOffice Writer, or an image PDF using Quick preview. |
-| [Excel to PDF](https://pdf-converter-opal.vercel.app/#excel-to-pdf) | Export one or all visible XLSX worksheets using LibreOffice Calc. Keep the saved print settings or choose orientation and one-page-wide scaling. Unselected sheets stay available to formulas. |
+| [Word to PDF](https://filebench-tools.vercel.app/#word-to-pdf) | A searchable PDF from DOCX using LibreOffice Writer, or an image PDF using Quick preview. |
+| [Excel to PDF](https://filebench-tools.vercel.app/#excel-to-pdf) | Export one or all visible XLSX worksheets using LibreOffice Calc. Keep the saved print settings or choose orientation and one-page-wide scaling. Unselected sheets stay available to formulas. |
 | [HEIC converter](https://cold-ay.github.io/FileBench/#heic) | A JPEG from one HEIC/HEIF photo, a ZIP of JPEGs from several, or one PDF. The file list supports reordering. |
 | [Split PDF](https://cold-ay.github.io/FileBench/#split-pdf) | Extract original pages into one PDF. For example, `4, 1–2` exports page four first, followed by pages one and two. |
 | [Merge PDFs](https://cold-ay.github.io/FileBench/#merge-pdf) | Combine unencrypted PDFs in list order, preserving original page sizes and text. |

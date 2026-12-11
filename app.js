@@ -291,7 +291,7 @@ els.dropZone.addEventListener('drop', (e) => {
 function switchMode(mode) {
     if (busy || !Object.hasOwn(toolCatalog, mode)) return;
     if (['word-to-pdf', 'excel-to-pdf'].includes(mode) && location.hostname === 'cold-ay.github.io' && !officeAvailable) {
-        location.assign('https://pdf-converter-opal.vercel.app/#' + mode);
+        location.assign('https://filebench-tools.vercel.app/#' + mode);
         return;
     }
     currentMode = mode;
