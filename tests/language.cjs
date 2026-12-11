@@ -25,7 +25,9 @@ async function test(url) {
                 await page.locator('#tab-split-pdf').waitFor({ state: 'attached' });
                 assert.equal(await page.locator('html').getAttribute('lang'), mobile ? 'zh-Hant' : 'en');
                 await language('zh-Hant');
-                assert.equal(await page.title(), 'PDF 拆頁 · Universal Converter');
+                assert.equal(await page.title(), 'PDF 拆頁 · FileBench');
+                assert.equal(await page.locator('.wordmark').textContent(), 'FileBench');
+                assert.equal(await page.locator('.wordmark').getAttribute('aria-label'), 'FileBench 首頁');
                 if (mobile) await page.locator('#mobile-tools').click();
                 await page.locator('#tool-query').fill('拆頁');
                 assert.equal(await page.locator('#tab-split-pdf').isVisible(), true);
@@ -112,6 +114,15 @@ async function test(url) {
                 const bounds = await page.locator('.language-switch').boundingBox();
                 assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width);
                 assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+                // Returning visitors on the same origin keep their pre-rename preference.
+                const legacyLanguage = mobile ? 'en' : 'zh-Hant';
+                await page.evaluate(value => {
+                    localStorage.removeItem('filebench.language');
+                    localStorage.setItem('universal-converter.language', value);
+                }, legacyLanguage);
+                await page.reload();
+                await page.locator('#tab-pdf-to-text').waitFor({ state: 'attached' });
+                assert.equal(await page.locator('html').getAttribute('lang'), legacyLanguage);
                 assert.deepEqual(errors, []);
                 console.log('PASS ' + (mobile ? 'mobile' : 'desktop') + ' language detection, switching, persistence, localized results and retained files/settings');
             } finally { await context.close(); }

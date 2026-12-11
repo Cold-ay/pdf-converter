@@ -1,5 +1,5 @@
 {
-  "name": "universal-doc-converter",
+  "name": "filebench",
   "private": true,
   "scripts": {
     "test": "node tests/regression.cjs && node tests/office.cjs && node tests/workspace.cjs && node tests/language.cjs && node tests/scan-edit.cjs",

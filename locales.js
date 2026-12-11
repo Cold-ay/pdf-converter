@@ -84,7 +84,7 @@ const traditionalChinese = {
     "Updated pages: {changed} of {total}": "已更新 {changed} 頁，共 {total} 頁",
     "{detail}": "無法完成操作。技術資料：{detail}",
     "Skip to workspace": "跳至工作區",
-    "Universal Converter home": "Universal Converter 首頁",
+    "FileBench home": "FileBench 首頁",
     "Local processing": "本機處理",
     "Document contents stay in this browser. Some tools download a conversion engine or language data on first use.": "檔案內容只會在此瀏覽器內處理。部分工具首次使用時會下載轉檔引擎或語言資料。",
     "View source on GitHub": "在 GitHub 查看原始碼",

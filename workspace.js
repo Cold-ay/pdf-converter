@@ -72,7 +72,7 @@ function mountWorkspace() {
         groups.get(tool.group).append(toolButton(id));
     }
     document.addEventListener('ui-language-change', () => {
-        document.title = translate(toolCatalog[currentMode].name) + ' · Universal Converter';
+        document.title = translate(toolCatalog[currentMode].name) + ' · FileBench';
     });
     document.getElementById('tool-query').addEventListener('input', filterTools);
     document.getElementById('mobile-tools').addEventListener('click', e => {
@@ -154,7 +154,7 @@ function drawWorkspace(mode) {
         uiText(joining, 'to');
         els.modeTitle.append(' ', joining, ' ', messageText(to));
     }
-    document.title = translate(tool.name) + ' · Universal Converter';
+    document.title = translate(tool.name) + ' · FileBench';
     uiText(els.modeDesc, tool.description);
     uiText(document.getElementById('diagram-from'), tool.from.toUpperCase());
     updateOutputDiagram();

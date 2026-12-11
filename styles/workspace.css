@@ -15,10 +15,7 @@ button:disabled, input:disabled, select:disabled { opacity: .5; cursor: not-allo
 .masthead { background: var(--paper); border-bottom: 1px solid var(--line); }
 .masthead-inner { max-width: 1440px; min-height: 72px; padding: 0 clamp(18px,4vw,64px); display:flex; align-items:center; justify-content:space-between; gap:16px; margin: auto; }
 .wordmark { display: inline-flex; gap: 11px; align-items: center; color: var(--pine); text-decoration: none; font-size: 21px; font-weight: 730; letter-spacing: -.055em; }
-.wordmark em { font: italic 1.09em Georgia,serif; letter-spacing: -.05em; }
-.brand-mark { display: inline-block; width: 34px; height: 34px; background: var(--pine); border-radius: 9px; position: relative; }
-.brand-mark::before, .brand-mark::after { content:""; position:absolute; width:12px; height:17px; border-radius:1px; transform:rotate(-7deg); background:var(--leaf); top:11px; left:8px; }
-.brand-mark::after { background: var(--paper); top:6px; left:14px; transform:rotate(8deg); box-shadow:0 0 0 1.5px var(--pine); }
+.brand-mark { display:block; width:34px; height:34px; flex-shrink:0; }
 .masthead-actions,.source-link,.privacy summary { display:flex; align-items:center; gap:8px; }
 .masthead-actions { gap:24px; font-size:13px; }
 .source-link { color:var(--ink); text-decoration:none; border-left:1px solid var(--line); padding-left:22px; font-weight:600; }

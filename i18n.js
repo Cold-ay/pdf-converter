@@ -1,8 +1,8 @@
-const languageStorageKey = 'universal-converter.language';
+const languageStorageKey = 'filebench.language';
 
 function preferredLanguage() {
     try {
-        const saved = localStorage.getItem(languageStorageKey);
+        const saved = localStorage.getItem(languageStorageKey) ?? localStorage.getItem('universal-converter.language');
         if (saved === 'en' || saved === 'zh-Hant') return saved;
     } catch { /* Storage can be disabled. The switch still works in this tab. */ }
     for (const language of navigator.languages || [navigator.language]) {
